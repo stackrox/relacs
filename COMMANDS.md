@@ -1,5 +1,7 @@
 # Commands
 
+This list is maintained by hand: each row's command name and description mirror the `Use` and `Short` fields of the corresponding cobra command in `cmd/relacs/`, grouped by parent command and sorted alphabetically.
+
 ## GitHub group: `relacs github [subcommand]`
 
 Commands for interacting with GitHub repositories, teams, and organizations.
@@ -25,10 +27,10 @@ Commands for interacting with Konflux build system
 | get-operator-index-image | Get the operator index image for a given Git tag |
 | get-release | Get information about a given Konflux release |
 | get-released-operator-bundle-image | Get the operator bundle image for a given release |
-| list-conforma-runs | List the conforma pipeline runs triggered by a given Git tag (runs on the tag's commit, not on the custom snapshot) |
-| list-conforma-violations | List the Conforma violations for a given Git tag (runs on the tag's commit, not on the custom snapshot) |
-| list-releases | List Konflux releases by commit SHA or tag |
+| list-conforma-runs | List the Conforma pipeline runs triggered by a given Git tag, supports all Conforma scenarios |
+| list-conforma-violations | List the Conforma violations for a given Git tag, supports all Conforma scenarios |
 | list-pipelineruns-for-tag | List the pipeline runs for a given Git tag |
+| list-releases | List Konflux releases by commit SHA or tag |
 | prepare-stage-cdn-release | Prepare a Release CR for CDN binary publishing to stage |
 | prepare-stage-release | Prepare a given Konflux stage release |
 | promote-cdn-release-to-prod | Promote Konflux stage CDN releases to production |
