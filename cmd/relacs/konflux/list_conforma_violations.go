@@ -48,13 +48,13 @@ func (c ConformaViolationsOutput) String() string {
 
 var listConformaViolationsCmd = &cobra.Command{
 	Use:   "list-conforma-violations",
-	Short: "List the Conforma violations for a given Git tag",
+	Short: "List the Conforma violations for a given Git tag, supports all Conforma scenarios",
 	Long: `Retrieve the Conforma violations reported by the conforma pipeline runs for a given Git tag.
 
-By default (scenario acs-conforma-dev), only conforma runs triggered
+By default (scenario acs-conforma-dev), only Conforma runs triggered
 directly on the tag's commit (via pipelines-as-code) are considered.
 With --scenario acs-conforma-prod-like (only supported for the
-stackrox repository), the violations of the conforma runs attached
+stackrox repository), the violations of the Conforma runs attached
 to the tag's custom snapshot are listed instead.`,
 	RunE: common.RunCommand(runListConformaViolations),
 }

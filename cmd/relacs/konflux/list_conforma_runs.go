@@ -57,13 +57,13 @@ func getConformaRunTableRow(entry konflux.ConformaRunEntry) []string {
 
 var listConformaRunsCmd = &cobra.Command{
 	Use:   "list-conforma-runs",
-	Short: "List the conforma pipeline runs triggered by a given Git tag",
-	Long: `List the conforma pipeline run results for a specific Git tag.
+	Short: "List the Conforma pipeline runs triggered by a given Git tag, supports all Conforma scenarios",
+	Long: `List the Conforma pipeline run results for a specific Git tag.
 
-By default (scenario acs-conforma-dev), only conforma runs triggered
+By default (scenario acs-conforma-dev), only Conforma runs triggered
 directly on the tag's commit (via pipelines-as-code) are considered.
 With --scenario acs-conforma-prod-like (only supported for the
-stackrox repository), the conforma runs attached to the tag's custom
+stackrox repository), the Conforma runs attached to the tag's custom
 snapshot are listed instead.`,
 	RunE: common.RunCommand(runListConformaRuns),
 }
