@@ -9,10 +9,20 @@ import (
 	"strings"
 
 	"github.com/Masterminds/semver/v3"
-	"github.com/stackrox/relacs/pkg/client"
+	"github.com/google/go-github/v79/github"
 )
 
 const devVersion = "dev"
+
+// newGitHubClient returns a GitHub client for the version check. The relacs
+// repository is public, so the check works without authentication; GH_TOKEN
+// is used when set for the higher authenticated rate limit.
+func newGitHubClient() *github.Client {
+	if token := os.Getenv("GH_TOKEN"); token != "" {
+		return github.NewClient(nil).WithAuthToken(token)
+	}
+	return github.NewClient(nil)
+}
 
 // CheckMinimumVersion checks if the current version meets the minimum required version.
 // It returns an error if the current version is below the minimum or if any error occurs.
@@ -28,10 +38,9 @@ func CheckMinimumVersion(ctx context.Context, currentVersion string) error {
 		return fmt.Errorf("failed to parse current version %q: %w", currentVersion, err)
 	}
 
-	// Create throwaway client for fetching the minimum required version.
-	c := client.NewClient()
+	ghClient := newGitHubClient()
 
-	minVersion, err := fetchMinimumRequiredVersion(ctx, c)
+	minVersion, err := fetchMinimumRequiredVersion(ctx, ghClient)
 	if err != nil {
 		return fmt.Errorf("failed to fetch minimum required version: %w", err)
 	}

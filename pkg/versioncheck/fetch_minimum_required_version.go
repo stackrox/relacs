@@ -6,17 +6,11 @@ import (
 	"strings"
 
 	"github.com/google/go-github/v79/github"
-	"github.com/stackrox/relacs/pkg/client"
 	"github.com/stackrox/relacs/pkg/config"
 )
 
 // fetchMinimumRequiredVersion fetches the MINIMUM_REQUIRED_VERSION file from GitHub
-func fetchMinimumRequiredVersion(ctx context.Context, c *client.Client) (string, error) {
-	ghClient, err := c.GetGitHub()
-	if err != nil {
-		return "", err
-	}
-
+func fetchMinimumRequiredVersion(ctx context.Context, ghClient *github.Client) (string, error) {
 	fileContent, _, _, err := ghClient.Repositories.GetContents(
 		ctx,
 		config.GitHubOrganization,
