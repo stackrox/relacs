@@ -5,7 +5,7 @@ It starts as a collection of utility commands, implemented in Go.
 Use them to interact with GitHub, Konflux & co.
 
 A minimum required version can be enforced in case of incompatible changes by bumping [MINIMUM_REQUIRED_VERSION](./MINIMUM_REQUIRED_VERSION).
-relacs requires network access to GitHub and `GH_TOKEN` variable set on every command execution by design to verify the minimum required version.
+relacs requires network access to GitHub for every command execution to verify the minimum required version.
 
 ## Prerequisites
 
@@ -49,7 +49,7 @@ This places the `relacs` binary into your `$GOPATH/bin`. Make sure that director
 
 ## Configuration
 
-* `GH_TOKEN`: A personal GitHub token. Run:
+* `GH_TOKEN`: A personal GitHub token, required by commands that interact with GitHub. Run:
     ```bash
     export GH_TOKEN=$(gh auth token)
     ```
