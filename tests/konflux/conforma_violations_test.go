@@ -8,6 +8,7 @@ import (
 	"github.com/h2non/gock"
 	"github.com/stackrox/relacs/pkg/config"
 	relacskonflux "github.com/stackrox/relacs/pkg/konflux"
+	"github.com/stackrox/relacs/pkg/utils"
 	"github.com/stackrox/relacs/tests/helpers"
 	"github.com/stretchr/testify/suite"
 )
@@ -229,17 +230,27 @@ func (s *ConformaViolationsTestSuite) TestListConformaRuns_ProdLike() {
 
 func (s *ConformaViolationsTestSuite) TestListConformaViolations_InProgress() {
 	// Tekton reports a started run as a Succeeded condition with unknown
-	// status, not as an absent condition.
+	// status, not as an absent condition. With every run still in progress,
+	// the partial result is returned instead of an error.
 	started := s.conformaPipelineRun("acs-conforma-dev-4-10-started", "uid-started", "main-4-10", s.startedConditions())
 	s.mockConformaPipelineRuns(started)
 
 	result, err := s.listConformaViolations()
 
-	s.Require().Error(err)
-	s.Contains(err.Error(), "still in progress")
+	s.Require().NoError(err)
 	s.Empty(result.Violations.Violations)
 	s.Empty(result.SkippedRuns)
+	s.Equal([]relacskonflux.ConformaRunInfo{s.expectedRunInfo("acs-conforma-dev-4-10-started")}, result.InProgressRuns)
 	s.True(gock.IsDone())
+}
+
+// expectedRunInfo returns the expected ConformaRunInfo for a pipeline run
+// built by the suite's fixtures, whose application label is "acs-4-10".
+func (s *ConformaViolationsTestSuite) expectedRunInfo(name string) relacskonflux.ConformaRunInfo {
+	return relacskonflux.ConformaRunInfo{
+		Name: name,
+		URL:  utils.Application{Name: "acs-4-10"}.GetPipelineRunURL(name),
+	}
 }
 
 func (s *ConformaViolationsTestSuite) TestListConformaViolations_PartialInProgress() {
@@ -254,7 +265,7 @@ func (s *ConformaViolationsTestSuite) TestListConformaViolations_PartialInProgre
 	s.Len(result.Violations.Violations, 1)
 	s.Equal("violation one", result.Violations.Violations[0].Violation)
 	s.Empty(result.SkippedRuns)
-	s.Equal([]string{"acs-conforma-dev-4-10-running"}, result.InProgressRuns)
+	s.Equal([]relacskonflux.ConformaRunInfo{s.expectedRunInfo("acs-conforma-dev-4-10-running")}, result.InProgressRuns)
 	s.True(gock.IsDone())
 }
 
@@ -270,8 +281,11 @@ func (s *ConformaViolationsTestSuite) TestListConformaViolations_PartialSkippedA
 
 	s.Require().NoError(err)
 	s.Len(result.Violations.Violations, 1)
-	s.Equal([]string{"acs-conforma-dev-4-10-failed"}, result.SkippedRuns)
-	s.Equal([]string{"acs-conforma-dev-4-10-running"}, result.InProgressRuns)
+	s.Require().Len(result.SkippedRuns, 1)
+	s.Equal(s.expectedRunInfo("acs-conforma-dev-4-10-failed").Name, result.SkippedRuns[0].Name)
+	s.Equal(s.expectedRunInfo("acs-conforma-dev-4-10-failed").URL, result.SkippedRuns[0].URL)
+	s.NotEmpty(result.SkippedRuns[0].Reason)
+	s.Equal([]relacskonflux.ConformaRunInfo{s.expectedRunInfo("acs-conforma-dev-4-10-running")}, result.InProgressRuns)
 	s.True(gock.IsDone())
 }
 
@@ -301,7 +315,10 @@ func (s *ConformaViolationsTestSuite) TestListConformaViolations_UnparseableRepo
 
 	s.Require().NoError(err)
 	s.Len(result.Violations.Violations, 1)
-	s.Equal([]string{"acs-conforma-dev-4-10-empty"}, result.SkippedRuns)
+	s.Require().Len(result.SkippedRuns, 1)
+	s.Equal(s.expectedRunInfo("acs-conforma-dev-4-10-empty").Name, result.SkippedRuns[0].Name)
+	s.Equal(s.expectedRunInfo("acs-conforma-dev-4-10-empty").URL, result.SkippedRuns[0].URL)
+	s.NotEmpty(result.SkippedRuns[0].Reason)
 	s.Empty(result.InProgressRuns)
 	s.True(gock.IsDone())
 }
