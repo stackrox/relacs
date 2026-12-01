@@ -12,7 +12,12 @@ import (
 
 // fetchMinimumRequiredVersion fetches the MINIMUM_REQUIRED_VERSION file from GitHub
 func fetchMinimumRequiredVersion(ctx context.Context, c *client.Client) (string, error) {
-	fileContent, _, _, err := c.GetGitHub().Repositories.GetContents(
+	ghClient, err := c.GetGitHub()
+	if err != nil {
+		return "", err
+	}
+
+	fileContent, _, _, err := ghClient.Repositories.GetContents(
 		ctx,
 		config.GitHubOrganization,
 		config.RelacsRepository,

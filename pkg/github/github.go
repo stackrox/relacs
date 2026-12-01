@@ -41,8 +41,13 @@ type TeamMembershipInfo struct {
 
 // GetCommitForTag retrieves the commit SHA for a given tag
 func GetCommitForTag(ctx context.Context, c *client.Client, org, repo, tag string) (CommitInfo, error) {
+	ghClient, err := c.GetGitHub()
+	if err != nil {
+		return CommitInfo{}, err
+	}
+
 	// TODO: allow using an ACS version to retrieve a commit SHA (ie tags + make tag).
-	tagRef, _, err := c.GetGitHub().Git.GetRef(ctx, org, repo, "tags/"+tag)
+	tagRef, _, err := ghClient.Git.GetRef(ctx, org, repo, "tags/"+tag)
 	if err != nil {
 		return CommitInfo{}, err
 	}
@@ -54,7 +59,7 @@ func GetCommitForTag(ctx context.Context, c *client.Client, org, repo, tag strin
 		commitSHA = *tagRef.Object.SHA
 	case "tag":
 		// Annotated tag, points to a tag object
-		tagDetails, _, err := c.GetGitHub().Git.GetTag(ctx, org, repo, *tagRef.Object.SHA)
+		tagDetails, _, err := ghClient.Git.GetTag(ctx, org, repo, *tagRef.Object.SHA)
 		if err != nil {
 			return CommitInfo{}, err
 		}
@@ -63,7 +68,7 @@ func GetCommitForTag(ctx context.Context, c *client.Client, org, repo, tag strin
 		return CommitInfo{}, fmt.Errorf("invalid tag type: %s", *tagRef.Object.Type)
 	}
 
-	commit, _, err := c.GetGitHub().Git.GetCommit(ctx, org, repo, commitSHA)
+	commit, _, err := ghClient.Git.GetCommit(ctx, org, repo, commitSHA)
 	if err != nil {
 		return CommitInfo{}, err
 	}
@@ -79,11 +84,16 @@ func GetCommitFromACSVersion(ctx context.Context, c *client.Client, org, repo, a
 		return GetCommitForTag(ctx, c, org, repo, acsVersion)
 	}
 
+	ghClient, err := c.GetGitHub()
+	if err != nil {
+		return CommitInfo{}, err
+	}
+
 	shortSHA, err := utils.GetCommitSHAFromGitDescribeVersion(acsVersion)
 	if err != nil {
 		return CommitInfo{}, fmt.Errorf("failed to get commit SHA from git-describe version: %w", err)
 	}
-	commitObj, _, err := c.GetGitHub().Repositories.GetCommit(ctx, org, repo, shortSHA, nil)
+	commitObj, _, err := ghClient.Repositories.GetCommit(ctx, org, repo, shortSHA, nil)
 	if err != nil {
 		return CommitInfo{}, fmt.Errorf("failed to get commit: %w", err)
 	}
@@ -143,6 +153,11 @@ func ListOpenReleasePRs(ctx context.Context, c *client.Client, org, repo string)
 }
 
 func retrievePullRequests(ctx context.Context, c *client.Client, org, repo, baseBranch string) ([]*github.PullRequest, error) {
+	ghClient, err := c.GetGitHub()
+	if err != nil {
+		return nil, err
+	}
+
 	options := &github.PullRequestListOptions{
 		Base:      baseBranch,
 		State:     "open",
@@ -154,7 +169,7 @@ func retrievePullRequests(ctx context.Context, c *client.Client, org, repo, base
 
 	var allPRs []*github.PullRequest
 	for {
-		prs, resp, err := c.GetGitHub().PullRequests.List(ctx, org, repo, options)
+		prs, resp, err := ghClient.PullRequests.List(ctx, org, repo, options)
 		if err != nil {
 			return nil, fmt.Errorf("failed to list pull requests: %w", err)
 		}
@@ -170,13 +185,18 @@ func retrievePullRequests(ctx context.Context, c *client.Client, org, repo, base
 
 // GetLatestReviewStatus returns the latest review status for a pull request
 func GetLatestReviewStatus(ctx context.Context, c *client.Client, org, repo string, prNumber int) (string, error) {
+	ghClient, err := c.GetGitHub()
+	if err != nil {
+		return "", err
+	}
+
 	opts := &github.ListOptions{
 		PerPage: 100,
 	}
 
 	var allReviews []*github.PullRequestReview
 	for {
-		reviews, resp, err := c.GetGitHub().PullRequests.ListReviews(ctx, org, repo, prNumber, opts)
+		reviews, resp, err := ghClient.PullRequests.ListReviews(ctx, org, repo, prNumber, opts)
 		if err != nil {
 			return "", fmt.Errorf("failed to list reviews: %w", err)
 		}
@@ -201,10 +221,15 @@ func GetLatestReviewStatus(ctx context.Context, c *client.Client, org, repo stri
 
 // AddTeamMember adds or invites a user to a team in a GitHub organization.
 func AddTeamMember(ctx context.Context, c *client.Client, org, team, user, role string) (TeamMembershipInfo, error) {
+	ghClient, err := c.GetGitHub()
+	if err != nil {
+		return TeamMembershipInfo{}, err
+	}
+
 	opts := &github.TeamAddTeamMembershipOptions{
 		Role: role,
 	}
-	membership, _, err := c.GetGitHub().Teams.AddTeamMembershipBySlug(ctx, org, team, user, opts)
+	membership, _, err := ghClient.Teams.AddTeamMembershipBySlug(ctx, org, team, user, opts)
 	if err != nil {
 		return TeamMembershipInfo{}, fmt.Errorf("failed to add user %q to team %q: %w", user, team, err)
 	}
@@ -219,14 +244,19 @@ func AddTeamMember(ctx context.Context, c *client.Client, org, team, user, role 
 
 // GetCombinedChecksStatus returns the combined status of checks for a commit
 func GetCombinedChecksStatus(ctx context.Context, c *client.Client, org, repo, sha string) (string, error) {
+	ghClient, err := c.GetGitHub()
+	if err != nil {
+		return "", err
+	}
+
 	// Get combined status (from status API)
-	combinedStatus, _, err := c.GetGitHub().Repositories.GetCombinedStatus(ctx, org, repo, sha, nil)
+	combinedStatus, _, err := ghClient.Repositories.GetCombinedStatus(ctx, org, repo, sha, nil)
 	if err != nil {
 		return "", fmt.Errorf("failed to get combined status: %w", err)
 	}
 
 	// Get check runs (from checks API)
-	checkRuns, _, err := c.GetGitHub().Checks.ListCheckRunsForRef(ctx, org, repo, sha, nil)
+	checkRuns, _, err := ghClient.Checks.ListCheckRunsForRef(ctx, org, repo, sha, nil)
 	if err != nil {
 		return "", fmt.Errorf("failed to get check runs: %w", err)
 	}
@@ -282,7 +312,11 @@ func GetCombinedChecksStatus(ctx context.Context, c *client.Client, org, repo, s
 }
 
 func GetPullRequest(ctx context.Context, c *client.Client, org, repo string, prNumber int) (*github.PullRequest, error) {
-	pr, _, err := c.GetGitHub().PullRequests.Get(ctx, org, repo, prNumber)
+	ghClient, err := c.GetGitHub()
+	if err != nil {
+		return nil, err
+	}
+	pr, _, err := ghClient.PullRequests.Get(ctx, org, repo, prNumber)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get pull request: %w", err)
 	}
@@ -317,7 +351,11 @@ func parsePullRequestURL(url string) (string, string, int, error) {
 }
 
 func GetLastReviewForCurrentUser(ctx context.Context, c *client.Client, org, repo string, prNumber int, bodyMarker string) (*github.PullRequestReview, error) {
-	currentUser, _, err := c.GetGitHub().Users.Get(ctx, "")
+	ghClient, err := c.GetGitHub()
+	if err != nil {
+		return nil, err
+	}
+	currentUser, _, err := ghClient.Users.Get(ctx, "")
 	if err != nil {
 		return nil, fmt.Errorf("failed to get current user: %w", err)
 	}
@@ -349,9 +387,14 @@ func listReviews(ctx context.Context, c *client.Client, org, repo string, prNumb
 		PerPage: 100,
 	}
 
+	ghClient, err := c.GetGitHub()
+	if err != nil {
+		return nil, err
+	}
+
 	var allReviews []*github.PullRequestReview
 	for {
-		reviews, resp, err := c.GetGitHub().PullRequests.ListReviews(ctx, org, repo, prNumber, options)
+		reviews, resp, err := ghClient.PullRequests.ListReviews(ctx, org, repo, prNumber, options)
 		if err != nil {
 			return nil, fmt.Errorf("failed to list previous reviews: %w", err)
 		}
@@ -366,7 +409,11 @@ func listReviews(ctx context.Context, c *client.Client, org, repo string, prNumb
 }
 
 func PostCommentToPR(ctx context.Context, c *client.Client, org, repo string, prNumber int, event, comment string) error {
-	_, _, err := c.GetGitHub().PullRequests.CreateReview(ctx, org, repo, prNumber, &github.PullRequestReviewRequest{
+	ghClient, err := c.GetGitHub()
+	if err != nil {
+		return err
+	}
+	_, _, err = ghClient.PullRequests.CreateReview(ctx, org, repo, prNumber, &github.PullRequestReviewRequest{
 		Event: &event,
 		Body:  &comment,
 	})
@@ -377,7 +424,11 @@ func PostCommentToPR(ctx context.Context, c *client.Client, org, repo string, pr
 }
 
 func UpdateReview(ctx context.Context, c *client.Client, org, repo string, prNumber int, reviewID int64, comment string) error {
-	_, _, err := c.GetGitHub().PullRequests.UpdateReview(ctx, org, repo, prNumber, reviewID, comment)
+	ghClient, err := c.GetGitHub()
+	if err != nil {
+		return err
+	}
+	_, _, err = ghClient.PullRequests.UpdateReview(ctx, org, repo, prNumber, reviewID, comment)
 	if err != nil {
 		return fmt.Errorf("failed to update review: %w", err)
 	}

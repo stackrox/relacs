@@ -84,12 +84,9 @@ func runCheckReleasePRCommand(cmd *cobra.Command, _ []string) error {
 		return fmt.Errorf("unknown flag: --output")
 	}
 
-	c, err := client.NewClient()
-	if err != nil {
-		return err
-	}
+	c := client.NewClient()
 
-	_, err = RunReleasePRCheck(cmd, c)
+	_, err := RunReleasePRCheck(cmd, c)
 	if err != nil {
 		return err
 	}

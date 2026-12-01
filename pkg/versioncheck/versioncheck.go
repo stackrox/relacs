@@ -29,10 +29,7 @@ func CheckMinimumVersion(ctx context.Context, currentVersion string) error {
 	}
 
 	// Create throwaway client for fetching the minimum required version.
-	c, err := client.NewClient()
-	if err != nil {
-		return fmt.Errorf("failed to create GitHub client: %w", err)
-	}
+	c := client.NewClient()
 
 	minVersion, err := fetchMinimumRequiredVersion(ctx, c)
 	if err != nil {

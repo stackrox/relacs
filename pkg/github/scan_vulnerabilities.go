@@ -67,8 +67,13 @@ func ListScanVulnerabilities(ctx context.Context, c *client.Client, org, repo, t
 		return nil, fmt.Errorf("failed to find scan workflow run: %w", err)
 	}
 
+	ghClient, err := c.GetGitHub()
+	if err != nil {
+		return nil, err
+	}
+
 	// PerPage: 100 is the GitHub API max. Current scan workflows have ~30 jobs.
-	jobs, _, err := c.GetGitHub().Actions.ListWorkflowJobs(ctx, org, repo, runID, &gh.ListWorkflowJobsOptions{
+	jobs, _, err := ghClient.Actions.ListWorkflowJobs(ctx, org, repo, runID, &gh.ListWorkflowJobsOptions{
 		ListOptions: gh.ListOptions{PerPage: 100},
 	})
 	if err != nil {
@@ -139,15 +144,20 @@ func parseJobName(jobName string) (source, imageName string) {
 
 // buildArtifactMap downloads all artifacts and returns a map from job name to scan result.
 func buildArtifactMap(ctx context.Context, c *client.Client, org, repo string, runID int64) (map[string]*ScanResult, error) {
+	ghClient, err := c.GetGitHub()
+	if err != nil {
+		return nil, err
+	}
+
 	// PerPage: 100 is the GitHub API max. Current scan workflows produce ~30 artifacts.
-	artifacts, _, err := c.GetGitHub().Actions.ListWorkflowRunArtifacts(ctx, org, repo, runID, &gh.ListOptions{PerPage: 100})
+	artifacts, _, err := ghClient.Actions.ListWorkflowRunArtifacts(ctx, org, repo, runID, &gh.ListOptions{PerPage: 100})
 	if err != nil {
 		return nil, fmt.Errorf("failed to list artifacts: %w", err)
 	}
 
 	result := make(map[string]*ScanResult)
 	for _, artifact := range artifacts.Artifacts {
-		downloadURL, _, err := c.GetGitHub().Actions.DownloadArtifact(ctx, org, repo, artifact.GetID(), 2)
+		downloadURL, _, err := ghClient.Actions.DownloadArtifact(ctx, org, repo, artifact.GetID(), 2)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "WARNING: could not get download URL for artifact %s: %v\n", artifact.GetName(), err)
 			continue
@@ -193,7 +203,12 @@ func artifactNameToJobName(artifactName string) string {
 // findScanWorkflowRun finds the most recent scan workflow run for a commit.
 // A commit may have multiple runs (tag push, branch push, re-runs).
 func findScanWorkflowRun(ctx context.Context, c *client.Client, org, repo, commitSHA string) (int64, error) {
-	runs, _, err := c.GetGitHub().Actions.ListWorkflowRunsByFileName(ctx, org, repo, scanWorkflowFile, &gh.ListWorkflowRunsOptions{
+	ghClient, err := c.GetGitHub()
+	if err != nil {
+		return 0, err
+	}
+
+	runs, _, err := ghClient.Actions.ListWorkflowRunsByFileName(ctx, org, repo, scanWorkflowFile, &gh.ListWorkflowRunsOptions{
 		HeadSHA: commitSHA,
 	})
 	if err != nil {
