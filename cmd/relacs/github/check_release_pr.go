@@ -201,7 +201,7 @@ func validatePullRequest(cmd *cobra.Command, client *client.Client, org, repo st
 
 	// Check if the PR targets a release branch (base is release-<major>.<minor>)
 	baseBranch := pr.GetBase().GetRef()
-	matches := releaseBranchPattern.FindStringSubmatch(baseBranch)
+	matches := github.ReleaseBranchPattern.FindStringSubmatch(baseBranch)
 	if matches == nil {
 		out.Errors = append(out.Errors, fmt.Sprintf("the PR does not target a valid release branch (expected release-<major>.<minor>): %s", baseBranch))
 		out.SkipReviewReason = "the check should not have run for this PR"

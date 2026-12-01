@@ -14,7 +14,8 @@ import (
 	"golang.org/x/text/language"
 )
 
-var releaseBranchRegex = regexp.MustCompile(`^release-\d+\.\d+$`)
+// ReleaseBranchPattern matches release branch names of the form release-<major>.<minor>.
+var ReleaseBranchPattern = regexp.MustCompile(`^release-(\d+)\.(\d+)$`)
 
 type PullRequestInfo struct {
 	Number       int    `json:"number" yaml:"number"`
@@ -133,7 +134,7 @@ func ListOpenReleasePRs(ctx context.Context, c *client.Client, org, repo string)
 	pullRequestNumbers := []int{}
 	for _, pr := range prs {
 		baseBranch := pr.GetBase().GetRef()
-		if !releaseBranchRegex.MatchString(baseBranch) {
+		if !ReleaseBranchPattern.MatchString(baseBranch) {
 			continue
 		}
 		pullRequestNumbers = append(pullRequestNumbers, *pr.Number)
