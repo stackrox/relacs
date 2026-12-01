@@ -330,6 +330,7 @@ func GetLastReviewForLogin(ctx context.Context, c *client.Client, org, repo stri
 		return nil, fmt.Errorf("failed to list reviews: %w", err)
 	}
 
+	// Reviews are returned in chronological order, so the last match is the newest review by the user.
 	var lastReviewByUser *github.PullRequestReview
 	for _, review := range reviews {
 		if !strings.EqualFold(review.GetUser().GetLogin(), login) {
@@ -338,9 +339,7 @@ func GetLastReviewForLogin(ctx context.Context, c *client.Client, org, repo stri
 		if bodyMarker != "" && !strings.Contains(review.GetBody(), bodyMarker) {
 			continue
 		}
-		if review.GetID() > lastReviewByUser.GetID() {
-			lastReviewByUser = review
-		}
+		lastReviewByUser = review
 	}
 	return lastReviewByUser, nil
 }
