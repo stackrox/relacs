@@ -7,8 +7,7 @@ import (
 )
 
 var (
-	releaseBranchPattern = regexp.MustCompile(`^release-(\d+)\.(\d+)$`)
-	issueKeyPattern      = regexp.MustCompile(`[A-Z]+-[0-9]+`)
+	issueKeyPattern = regexp.MustCompile(`[A-Z]+-[0-9]+`)
 )
 
 // GitHubCmd represents the github command group
