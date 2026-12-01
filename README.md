@@ -6,6 +6,7 @@ Use them to interact with GitHub, Konflux & co.
 
 A minimum required version can be enforced in case of incompatible changes by bumping [MINIMUM_REQUIRED_VERSION](./MINIMUM_REQUIRED_VERSION).
 relacs requires network access to GitHub for every command execution to verify the minimum required version.
+You may set `GH_TOKEN` if the version check is rate-limited by GitHub.
 
 ## Prerequisites
 
