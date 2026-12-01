@@ -53,11 +53,11 @@ This places the `relacs` binary into your `$GOPATH/bin`. Make sure that director
     ```bash
     export GH_TOKEN=$(gh auth token)
     ```
-* `JIRA_EMAIL`. An email from Jira account. Run:
+* `JIRA_EMAIL`. An email from Jira account, required by commands that interact with Jira. Run:
     ```bash
     export JIRA_EMAIL="<YOUR_EMAIL>"
     ```
-* `JIRA_TOKEN`. A personal API Jira token. Can be created on the [API tokens page](https://id.atlassian.com/manage-profile/security/api-tokens). Run:
+* `JIRA_TOKEN`. A personal API Jira token, required by commands that interact with Jira. Can be created on the [API tokens page](https://id.atlassian.com/manage-profile/security/api-tokens). Run:
     ```bash
     export JIRA_TOKEN="<YOUR_JIRA_API_TOKEN>"
     ```

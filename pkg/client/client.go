@@ -19,16 +19,10 @@ type Client struct {
 }
 
 func NewClient() *Client {
-	// Jira client is optional - only create if credentials are provided
-	jiraClient, err := jira.NewClient()
-	if err != nil {
-		jiraClient = nil
-	}
-
 	return &Client{
 		gh:   github.NewClient(),
 		kflx: konflux.NewClient(),
-		jira: jiraClient,
+		jira: jira.NewClient(),
 	}
 }
 

@@ -230,13 +230,7 @@ func validatePullRequest(cmd *cobra.Command, client *client.Client, org, repo st
 		return out, nil
 	}
 
-	// Check if Jira client is configured
-	jiraClient := client.GetJira()
-	if jiraClient == nil {
-		return out, fmt.Errorf("jira client is not configured (JIRA_TOKEN environment variable is required)")
-	}
-
-	expectedFixVersion, err := jiraClient.GetLowestUnreleasedFixVersion(major, minor)
+	expectedFixVersion, err := client.GetJira().GetLowestUnreleasedFixVersion(major, minor)
 	if err != nil {
 		if errors.Is(err, jira.ErrNoFixVersion) {
 			out.Errors = append(out.Errors, fmt.Sprintf("failed to get lowest unreleased fix version: %v", err))
@@ -254,7 +248,7 @@ func validatePullRequest(cmd *cobra.Command, client *client.Client, org, repo st
 	}
 
 	for _, issueKey := range issueKeys {
-		issue, err := jiraClient.GetIssueFromKey(issueKey)
+		issue, err := client.GetJira().GetIssueFromKey(issueKey)
 		if err != nil {
 			var apiErr *jira.APIError
 			if errors.As(err, &apiErr) && !apiErr.IsServerError() &&
