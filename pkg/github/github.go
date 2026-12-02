@@ -4,11 +4,14 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/google/go-github/v79/github"
 	"github.com/stackrox/relacs/pkg/client"
+	"github.com/stackrox/relacs/pkg/client/konflux"
+	"github.com/stackrox/relacs/pkg/config"
 	"github.com/stackrox/relacs/pkg/utils"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
@@ -433,4 +436,34 @@ func UpdateReview(ctx context.Context, c *client.Client, org, repo string, prNum
 		return fmt.Errorf("failed to update review: %w", err)
 	}
 	return nil
+}
+
+// GetMergeWindowStatus reads the MERGE_WINDOW file from the release branch of
+// the given product stream. If the file cannot be fetched, e.g. because it
+// does not exist yet, UNKNOWN is returned instead of an error, so that
+// callers fail closed on an undeterminable merge window.
+func GetMergeWindowStatus(ctx context.Context, c *client.Client, org, repo string, productStream konflux.ProductStream) (string, error) {
+	ghClient, err := c.GetGitHub()
+	if err != nil {
+		return "", err
+	}
+	content, _, _, err := ghClient.Repositories.GetContents(ctx, org, repo, config.MergeWindowFilePath, &github.RepositoryContentGetOptions{
+		Ref: constructReleaseBranchName(productStream),
+	})
+	if err != nil {
+		return "UNKNOWN", nil
+	}
+	contentBytes, err := content.GetContent()
+	if err != nil {
+		return "", fmt.Errorf("failed to get content of %s: %w", config.MergeWindowFilePath, err)
+	}
+	contentStr := strings.TrimSpace(string(contentBytes))
+	if !slices.Contains(config.MergeWindowAllowedStatuses, contentStr) {
+		return "", fmt.Errorf("content of %s is not a valid status: %s", config.MergeWindowFilePath, contentStr)
+	}
+	return contentStr, nil
+}
+
+func constructReleaseBranchName(productStream konflux.ProductStream) string {
+	return fmt.Sprintf("release-%d.%d", productStream.Major, productStream.Minor)
 }
