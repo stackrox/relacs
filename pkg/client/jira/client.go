@@ -52,7 +52,10 @@ func NewClient() *Client {
 }
 
 // init reads the Jira credentials, skipping clients created pre-configured
-// (e.g. the test client).
+// (e.g. the test client), and validates the token. The credential lookup is
+// only attempted once, but token validation is retried until it succeeds:
+// folding it into the once would latch transient network failures for the
+// lifetime of the client.
 func (c *Client) init() error {
 	c.once.Do(func() {
 		if c.email != "" && c.token != "" {
@@ -64,7 +67,14 @@ func (c *Client) init() error {
 			c.initErr = fmt.Errorf("JIRA_EMAIL and JIRA_TOKEN environment variables are required")
 		}
 	})
-	return c.initErr
+	if c.initErr != nil {
+		return c.initErr
+	}
+
+	if err := c.validateToken(); err != nil {
+		return fmt.Errorf("jira token validation failed: %w", err)
+	}
+	return nil
 }
 
 // NewTestClient creates a Jira client with a custom HTTP client for testing.
@@ -150,10 +160,6 @@ func ExtractCVEKeyAndYear(cve string) (string, string, error) {
 func (c *Client) FetchReleaseData(snapshot konflux.Snapshot) (*ReleaseData, error) {
 	if err := c.init(); err != nil {
 		return nil, err
-	}
-
-	if err := c.validateToken(); err != nil {
-		return nil, fmt.Errorf("jira token validation failed: %w", err)
 	}
 
 	// Build the default JQL query using the product version from the snapshot
@@ -344,10 +350,6 @@ func (c *Client) GetIssueFromKey(key string) (*Issue, error) {
 		return nil, err
 	}
 
-	if err := c.validateToken(); err != nil {
-		return nil, fmt.Errorf("jira token validation failed: %w", err)
-	}
-
 	issueURL := fmt.Sprintf("%s/rest/api/3/issue/%s", config.JiraBaseURL, key)
 
 	req, err := http.NewRequest("GET", issueURL, nil)
@@ -391,10 +393,6 @@ func (c *Client) addAuthHeader(req *http.Request) {
 func (c *Client) GetLowestUnreleasedFixVersion(major, minor int) (string, error) {
 	if err := c.init(); err != nil {
 		return "", err
-	}
-
-	if err := c.validateToken(); err != nil {
-		return "", fmt.Errorf("jira token validation failed: %w", err)
 	}
 
 	versions, err := c.listUnreleasedProjectVersions()
