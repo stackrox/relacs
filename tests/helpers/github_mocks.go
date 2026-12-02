@@ -540,3 +540,23 @@ func MockMergeWindowFileWithWhitespace(org, repo, version, status string) {
 	encodedContent := base64.StdEncoding.EncodeToString([]byte(contentWithWhitespace))
 	MockGetFileContents(org, repo, "scripts/release-tools/MERGE_WINDOW", "release-"+version, encodedContent)
 }
+
+// MockMergeWindowFileServerError mocks a server error when fetching the MERGE_WINDOW file
+func MockMergeWindowFileServerError(org, repo, version string) {
+	gock.New("https://api.github.com").
+		Get("/repos/"+org+"/"+repo+"/contents/scripts/release-tools/MERGE_WINDOW").
+		MatchParam("ref", "release-"+version).
+		Reply(500).
+		JSON(map[string]interface{}{"message": "Internal Server Error"})
+}
+
+// MockMergeWindowFileIsDirectory mocks the MERGE_WINDOW path resolving to a directory
+func MockMergeWindowFileIsDirectory(org, repo, version string) {
+	gock.New("https://api.github.com").
+		Get("/repos/"+org+"/"+repo+"/contents/scripts/release-tools/MERGE_WINDOW").
+		MatchParam("ref", "release-"+version).
+		Reply(200).
+		JSON([]map[string]interface{}{
+			{"name": "MERGE_WINDOW", "path": "scripts/release-tools/MERGE_WINDOW", "type": "dir"},
+		})
+}

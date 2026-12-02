@@ -218,7 +218,12 @@ func validatePullRequest(cmd *cobra.Command, client *client.Client, org, repo st
 	productStream := konflux.ProductStream{Major: major, Minor: minor}
 	mergeWindowStatus, err := github.GetMergeWindowStatus(cmd.Context(), client, org, repo, productStream)
 	if err != nil {
-		out.Errors = append(out.Errors, fmt.Sprintf("failed to get merge window status: %v", err))
+		if errors.Is(err, github.ErrInvalidMergeWindowFile) {
+			// Content problems are validation errors; everything else is environmental.
+			out.Errors = append(out.Errors, fmt.Sprintf("failed to get merge window status: %v", err))
+		} else {
+			return out, fmt.Errorf("failed to get merge window status: %w", err)
+		}
 	} else if mergeWindowStatus != "OPEN" {
 		out.Errors = append(out.Errors, fmt.Sprintf("merge window is %s (expected OPEN) for product stream %s", mergeWindowStatus, productStream))
 	}

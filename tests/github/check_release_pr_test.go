@@ -746,3 +746,45 @@ func (s *ReleasePRCheckTestSuite) TestReleasePRCheck_MergeWindowClosedWithJiraEr
 		"should have status 'Release Pending' or status 'Closed' with resolution 'Done'")
 	s.True(gock.IsDone())
 }
+
+func (s *ReleasePRCheckTestSuite) TestReleasePRCheck_MergeWindowServerError() {
+	prNumber := 155
+
+	helpers.MockGetPullRequest(org, repo, prNumber, "ROX-12345: backport fix", "developer", "release-4.8")
+
+	helpers.MockMergeWindowFileServerError(org, repo, "4.8")
+
+	testClient, err := helpers.SetupTestClient()
+	s.Require().NoError(err)
+	cmd := s.createCommand(prNumber)
+
+	output, err := github.RunReleasePRCheck(cmd, testClient)
+
+	s.Error(err)
+	s.ErrorContains(err, "failed to get merge window status")
+	s.Nil(output)
+	s.True(gock.IsDone())
+}
+
+func (s *ReleasePRCheckTestSuite) TestReleasePRCheck_MergeWindowInvalidContent() {
+	prNumber := 156
+
+	helpers.MockGetPullRequest(org, repo, prNumber, "ROX-12345: backport fix", "developer", "release-4.8")
+
+	helpers.MockMergeWindowFile(org, repo, "4.8", "GARBAGE")
+	s.mockValidJiraFlow("ROX-12345", "Release Pending", "", "4.8.1", "4.8.1")
+	s.mockListingReviews(prNumber, []helpers.ReviewData{})
+	helpers.MockPostCommentToPR(org, repo, prNumber)
+
+	testClient, err := helpers.SetupTestClient()
+	s.Require().NoError(err)
+	cmd := s.createCommand(prNumber)
+
+	output, err := github.RunReleasePRCheck(cmd, testClient)
+
+	s.Error(err)
+	s.ErrorContains(err, "one or more release branch PRs do not satisfy the criteria")
+	s.Len(output, 1)
+	s.verifyOutput(output[0], org, repo, prNumber, false, true, "not a valid status")
+	s.True(gock.IsDone())
+}

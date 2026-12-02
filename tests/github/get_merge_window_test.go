@@ -205,3 +205,39 @@ func (s *GetMergeWindowTestSuite) TestGetMergeWindow_InvalidProductStream() {
 	s.Nil(output)
 	s.Contains(err.Error(), "invalid product stream")
 }
+
+func (s *GetMergeWindowTestSuite) TestGetMergeWindow_ServerError() {
+	org := "stackrox"
+	repo := "stackrox"
+	productStream := "4.6"
+
+	helpers.MockMergeWindowFileServerError(org, repo, productStream)
+	testClient, err := helpers.SetupTestClient()
+	s.Require().NoError(err)
+	cmd := s.createCommand(org, repo, productStream)
+
+	output, err := github.RunGetMergeWindow(cmd, []string{}, testClient)
+
+	s.Error(err)
+	s.Nil(output)
+	s.Contains(err.Error(), "failed to get scripts/release-tools/MERGE_WINDOW")
+	s.True(gock.IsDone())
+}
+
+func (s *GetMergeWindowTestSuite) TestGetMergeWindow_Directory() {
+	org := "stackrox"
+	repo := "stackrox"
+	productStream := "4.6"
+
+	helpers.MockMergeWindowFileIsDirectory(org, repo, productStream)
+	testClient, err := helpers.SetupTestClient()
+	s.Require().NoError(err)
+	cmd := s.createCommand(org, repo, productStream)
+
+	output, err := github.RunGetMergeWindow(cmd, []string{}, testClient)
+
+	s.Error(err)
+	s.Nil(output)
+	s.Contains(err.Error(), "is not a file")
+	s.True(gock.IsDone())
+}
