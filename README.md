@@ -5,7 +5,8 @@ It starts as a collection of utility commands, implemented in Go.
 Use them to interact with GitHub, Konflux & co.
 
 A minimum required version can be enforced in case of incompatible changes by bumping [MINIMUM_REQUIRED_VERSION](./MINIMUM_REQUIRED_VERSION).
-relacs requires network access to GitHub and `GH_TOKEN` variable set on every command execution by design to verify the minimum required version.
+relacs requires network access to GitHub for every command execution to verify the minimum required version.
+You may set `GH_TOKEN` if the version check is rate-limited by GitHub.
 
 ## Prerequisites
 
@@ -49,15 +50,15 @@ This places the `relacs` binary into your `$GOPATH/bin`. Make sure that director
 
 ## Configuration
 
-* `GH_TOKEN`: A personal GitHub token. Run:
+* `GH_TOKEN`: A personal GitHub token, required by commands that interact with GitHub. Run:
     ```bash
     export GH_TOKEN=$(gh auth token)
     ```
-* `JIRA_EMAIL`. An email from Jira account. Run:
+* `JIRA_EMAIL`. An email from Jira account, required by commands that interact with Jira. Run:
     ```bash
     export JIRA_EMAIL="<YOUR_EMAIL>"
     ```
-* `JIRA_TOKEN`. A personal API Jira token. Can be created on the [API tokens page](https://id.atlassian.com/manage-profile/security/api-tokens). Run:
+* `JIRA_TOKEN`. A personal API Jira token, required by commands that interact with Jira. Can be created on the [API tokens page](https://id.atlassian.com/manage-profile/security/api-tokens). Run:
     ```bash
     export JIRA_TOKEN="<YOUR_JIRA_API_TOKEN>"
     ```

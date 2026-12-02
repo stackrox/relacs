@@ -11,6 +11,7 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"sync"
 
 	"github.com/Masterminds/semver/v3"
 	"github.com/stackrox/relacs/pkg/client/konflux"
@@ -34,31 +35,46 @@ func (e *APIError) IsServerError() bool {
 	return e.StatusCode >= 500
 }
 
-// Client represents a Jira client
+// Client represents a Jira client. Credentials are read from JIRA_EMAIL
+// and JIRA_TOKEN on first use.
 type Client struct {
 	httpClient     *http.Client
 	email          string
 	token          string
 	tokenValidated bool
+
+	once    sync.Once
+	initErr error
 }
 
-// NewClient creates a new Jira client
-func NewClient() (*Client, error) {
-	email := os.Getenv("JIRA_EMAIL")
-	if email == "" {
-		return nil, fmt.Errorf("JIRA_EMAIL environment variable is required")
+func NewClient() *Client {
+	return &Client{httpClient: &http.Client{}}
+}
+
+// init reads the Jira credentials, skipping clients created pre-configured
+// (e.g. the test client), and validates the token. The credential lookup is
+// only attempted once, but token validation is retried until it succeeds:
+// folding it into the once would latch transient network failures for the
+// lifetime of the client.
+func (c *Client) init() error {
+	c.once.Do(func() {
+		if c.email != "" && c.token != "" {
+			return
+		}
+		c.email = os.Getenv("JIRA_EMAIL")
+		c.token = os.Getenv("JIRA_TOKEN")
+		if c.email == "" || c.token == "" {
+			c.initErr = fmt.Errorf("JIRA_EMAIL and JIRA_TOKEN environment variables are required")
+		}
+	})
+	if c.initErr != nil {
+		return c.initErr
 	}
 
-	token := os.Getenv("JIRA_TOKEN")
-	if token == "" {
-		return nil, fmt.Errorf("JIRA_TOKEN environment variable is required")
+	if err := c.validateToken(); err != nil {
+		return fmt.Errorf("jira token validation failed: %w", err)
 	}
-
-	return &Client{
-		httpClient: &http.Client{},
-		email:      email,
-		token:      token,
-	}, nil
+	return nil
 }
 
 // NewTestClient creates a Jira client with a custom HTTP client for testing.
@@ -142,8 +158,8 @@ func ExtractCVEKeyAndYear(cve string) (string, string, error) {
 
 // FetchReleaseData fetches issues and CVEs from Jira using JQL
 func (c *Client) FetchReleaseData(snapshot konflux.Snapshot) (*ReleaseData, error) {
-	if err := c.validateToken(); err != nil {
-		return nil, fmt.Errorf("jira token validation failed: %w", err)
+	if err := c.init(); err != nil {
+		return nil, err
 	}
 
 	// Build the default JQL query using the product version from the snapshot
@@ -330,9 +346,8 @@ func (c *Client) validateToken() (err error) {
 }
 
 func (c *Client) GetIssueFromKey(key string) (*Issue, error) {
-
-	if err := c.validateToken(); err != nil {
-		return nil, fmt.Errorf("jira token validation failed: %w", err)
+	if err := c.init(); err != nil {
+		return nil, err
 	}
 
 	issueURL := fmt.Sprintf("%s/rest/api/3/issue/%s", config.JiraBaseURL, key)
@@ -376,8 +391,8 @@ func (c *Client) addAuthHeader(req *http.Request) {
 
 // GetLowestUnreleasedFixVersion returns the lowest unreleased fixVersion matching major.minor.
 func (c *Client) GetLowestUnreleasedFixVersion(major, minor int) (string, error) {
-	if err := c.validateToken(); err != nil {
-		return "", fmt.Errorf("jira token validation failed: %w", err)
+	if err := c.init(); err != nil {
+		return "", err
 	}
 
 	versions, err := c.listUnreleasedProjectVersions()

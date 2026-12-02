@@ -3,8 +3,10 @@ package versioncheck
 import (
 	"context"
 	"encoding/base64"
+	"net/http"
 	"testing"
 
+	"github.com/google/go-github/v79/github"
 	"github.com/h2non/gock"
 	"github.com/stackrox/relacs/pkg/config"
 	"github.com/stackrox/relacs/tests/helpers"
@@ -12,6 +14,15 @@ import (
 )
 
 const testVersion = "v0.0.9"
+
+// newTestGitHubClient returns an unauthenticated GitHub client with a
+// gock-intercepted HTTP client, matching the version check's fallback
+// when GH_TOKEN is unset.
+func newTestGitHubClient() *github.Client {
+	httpClient := &http.Client{Transport: &http.Transport{}}
+	gock.InterceptClient(httpClient)
+	return github.NewClient(httpClient)
+}
 
 func TestFetchMinimumRequiredVersionTestSuite(t *testing.T) {
 	suite.Run(t, new(FetchMinimumRequiredVersionTestSuite))
@@ -30,10 +41,9 @@ func (s *FetchMinimumRequiredVersionTestSuite) TestFetchMinimumRequiredVersion_S
 	encodedContent := base64.StdEncoding.EncodeToString([]byte(testVersion))
 
 	helpers.MockGetFileContents(config.GitHubOrganization, config.RelacsRepository, config.RelacsMinimumVersionFile, config.RelacsBranch, encodedContent)
-	testClient, err := helpers.SetupTestClient()
-	s.Require().NoError(err)
+	ghClient := newTestGitHubClient()
 
-	fetchedVersion, err := fetchMinimumRequiredVersion(context.Background(), testClient)
+	fetchedVersion, err := fetchMinimumRequiredVersion(context.Background(), ghClient)
 
 	s.NoError(err)
 	s.Equal(testVersion, fetchedVersion)
@@ -47,10 +57,9 @@ func (s *FetchMinimumRequiredVersionTestSuite) TestFetchMinimumRequiredVersion_W
 	encodedContent := base64.StdEncoding.EncodeToString([]byte(versionWithWhitespace))
 
 	helpers.MockGetFileContents(config.GitHubOrganization, config.RelacsRepository, config.RelacsMinimumVersionFile, config.RelacsBranch, encodedContent)
-	testClient, err := helpers.SetupTestClient()
-	s.Require().NoError(err)
+	ghClient := newTestGitHubClient()
 
-	fetchedVersion, err := fetchMinimumRequiredVersion(context.Background(), testClient)
+	fetchedVersion, err := fetchMinimumRequiredVersion(context.Background(), ghClient)
 
 	s.NoError(err)
 	s.Equal(testVersion, fetchedVersion) // Should be trimmed
@@ -59,10 +68,9 @@ func (s *FetchMinimumRequiredVersionTestSuite) TestFetchMinimumRequiredVersion_W
 
 func (s *FetchMinimumRequiredVersionTestSuite) TestFetchMinimumRequiredVersion_FileNotFound() {
 	helpers.MockFileNotFound(config.GitHubOrganization, config.RelacsRepository, config.RelacsMinimumVersionFile, config.RelacsBranch)
-	testClient, err := helpers.SetupTestClient()
-	s.Require().NoError(err)
+	ghClient := newTestGitHubClient()
 
-	fetchedVersion, err := fetchMinimumRequiredVersion(context.Background(), testClient)
+	fetchedVersion, err := fetchMinimumRequiredVersion(context.Background(), ghClient)
 
 	s.Error(err)
 	s.Contains(err.Error(), "failed to fetch")
@@ -75,10 +83,9 @@ func (s *FetchMinimumRequiredVersionTestSuite) TestFetchMinimumRequiredVersion_E
 	encodedContent := base64.StdEncoding.EncodeToString([]byte(""))
 
 	helpers.MockGetFileContents(config.GitHubOrganization, config.RelacsRepository, config.RelacsMinimumVersionFile, config.RelacsBranch, encodedContent)
-	testClient, err := helpers.SetupTestClient()
-	s.Require().NoError(err)
+	ghClient := newTestGitHubClient()
 
-	fetchedVersion, err := fetchMinimumRequiredVersion(context.Background(), testClient)
+	fetchedVersion, err := fetchMinimumRequiredVersion(context.Background(), ghClient)
 
 	s.Error(err)
 	s.Contains(err.Error(), "file is empty")
