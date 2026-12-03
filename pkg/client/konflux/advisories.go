@@ -2,25 +2,18 @@ package konflux
 
 import (
 	"fmt"
-	"io"
-	"net/http"
 
+	"github.com/stackrox/relacs/pkg/client/gitlab"
 	"github.com/stackrox/relacs/pkg/utils"
 	"gopkg.in/yaml.v3"
 )
 
-func GetAdvisoryFromRelease(release Release) (Advisory, error) {
+func GetAdvisoryFromRelease(gitlabClient *gitlab.Client, release Release) (Advisory, error) {
 	advisory := Advisory{}
 	url := release.GetAdvisoryInternalURL()
-	response, err := http.Get(url)
+	responseBytes, err := gitlabClient.GetRawFile(url)
 	if err != nil {
 		return advisory, fmt.Errorf("failed to download advisory content: %w", err)
-	}
-	//nolint:errcheck
-	defer response.Body.Close()
-	responseBytes, err := io.ReadAll(response.Body)
-	if err != nil {
-		return advisory, fmt.Errorf("failed to read advisory content: %w", err)
 	}
 	err = yaml.Unmarshal(responseBytes, &advisory)
 	if err != nil {

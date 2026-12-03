@@ -124,7 +124,7 @@ func GetOperatorBundleImageForRelease(ctx context.Context, c *client.Client, rel
 	if err != nil {
 		return "", fmt.Errorf("failed to get release: %w", err)
 	}
-	advisory, err := kflx.GetAdvisoryFromRelease(releaseObj)
+	advisory, err := kflx.GetAdvisoryFromRelease(c.GetGitlab(), releaseObj)
 	if err != nil {
 		return "", fmt.Errorf("failed to get advisory for release: %w", err)
 	}
