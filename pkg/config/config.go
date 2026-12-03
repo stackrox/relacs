@@ -58,6 +58,7 @@ var CDNArchProductIDs = map[string]string{
 	"x86-64":  "665",
 	"s390x":   "837",
 	"ppc64le": "838",
+	"aarch64": "980",
 }
 
 // GetCDNArchitectures returns the list of supported CDN architectures
