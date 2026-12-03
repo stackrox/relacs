@@ -35,7 +35,7 @@ func TestRenderCdnReleaseAarch64(t *testing.T) {
 		},
 	}
 
-	release, err := RenderCdnRelease(snapshot, "aarch64", "stage", 1, "akurlov")
+	release, err := RenderCdnRelease(snapshot, "aarch64", "stage", 1, "rhacs-bot")
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
