@@ -62,6 +62,10 @@ This places the `relacs` binary into your `$GOPATH/bin`. Make sure that director
     ```bash
     export JIRA_TOKEN="<YOUR_JIRA_API_TOKEN>"
     ```
+* `GITLAB_TOKEN`. A personal GitLab access token with the `read_api` scope, required by commands that download advisory content (e.g. `get-released-operator-bundle-image`). Can be created on the [access tokens page](https://gitlab.cee.redhat.com/-/user_settings/personal_access_tokens). Run:
+    ```bash
+    export GITLAB_TOKEN="<YOUR_GITLAB_TOKEN>"
+    ```
 * Other configuration values are hard-coded in [`pkg/config/config.go`](./pkg/config/config.go).
 
 ## Available Commands
