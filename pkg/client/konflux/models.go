@@ -3,6 +3,8 @@ package konflux
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -249,4 +251,43 @@ var severityStrings = []string{
 
 func (s Severity) String() string {
 	return severityStrings[s]
+}
+
+type Application struct {
+	Metadata Metadata `json:"metadata" yaml:"metadata"`
+}
+
+func (a Application) GetUID() string { return a.Metadata.UID }
+
+// ProductStream identifies a product stream by its major and minor version,
+// e.g. 4.6.
+type ProductStream struct {
+	Major int
+	Minor int
+}
+
+func NewProductStream(input string) (ProductStream, error) {
+	parts := strings.Split(input, ".")
+	if len(parts) != 2 {
+		return ProductStream{}, fmt.Errorf("invalid product stream: %s", input)
+	}
+	major, err := strconv.Atoi(parts[0])
+	if err != nil {
+		return ProductStream{}, fmt.Errorf("invalid major version: %s", parts[0])
+	}
+	minor, err := strconv.Atoi(parts[1])
+	if err != nil {
+		return ProductStream{}, fmt.Errorf("invalid minor version: %s", parts[1])
+	}
+	return ProductStream{Major: major, Minor: minor}, nil
+}
+
+func (ps ProductStream) String() string {
+	return fmt.Sprintf("%d.%d", ps.Major, ps.Minor)
+}
+
+// MarshalText renders the product stream as a scalar so it can be used as a
+// map key in JSON and YAML output.
+func (ps ProductStream) MarshalText() ([]byte, error) {
+	return []byte(ps.String()), nil
 }
