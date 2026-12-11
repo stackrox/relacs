@@ -86,6 +86,7 @@ func init() {
 	listPipelineRunsForTagCmd.Flags().String("org", config.GitHubOrganization, "GitHub organization (optional)")
 	listPipelineRunsForTagCmd.Flags().String("repo", config.MainGitHubRepository, "GitHub repository (optional)")
 	listPipelineRunsForTagCmd.Flags().String("tag", "", "Git tag (required)")
+	listPipelineRunsForTagCmd.Flags().String("sort", "time", "Sort by time (oldest first) or name (ascending)")
 
 	//nolint:errcheck
 	listPipelineRunsForTagCmd.MarkFlagRequired("tag")
@@ -97,6 +98,7 @@ func runListPipelineRunsForTag(cmd *cobra.Command, args []string, c *client.Clie
 	org, _ := cmd.Flags().GetString("org")
 	repo, _ := cmd.Flags().GetString("repo")
 	tag, _ := cmd.Flags().GetString("tag")
+	sortBy, _ := cmd.Flags().GetString("sort")
 
 	// Get the pipelines for the tag
 	pipelineRuns, err := konflux.ListPipelineRunsForTag(ctx, c, org, repo, tag)
@@ -109,6 +111,17 @@ func runListPipelineRunsForTag(cmd *cobra.Command, args []string, c *client.Clie
 	convertedPipelineRuns, err := convertPipelineRunsToOutput(pipelineRuns)
 	if err != nil {
 		return nil, fmt.Errorf("failed to convert pipeline runs to output: %w", err)
+	}
+
+	if err := common.SortRows(convertedPipelineRuns, sortBy, map[string]func(PipelineRunOutput, PipelineRunOutput) bool{
+		"time": func(a, b PipelineRunOutput) bool {
+			return a.CreationTimestamp.Before(b.CreationTimestamp)
+		},
+		"name": func(a, b PipelineRunOutput) bool {
+			return a.Name < b.Name
+		},
+	}); err != nil {
+		return nil, err
 	}
 
 	return PipelinesForTagOutput{
