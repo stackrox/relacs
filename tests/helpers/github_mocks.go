@@ -75,6 +75,16 @@ func MockAnnotatedTag(org, repo, tag, tagObjectSHA, commitSHA string) {
 		})
 }
 
+// MockGitCommitNotFound mocks a 404 response for a commit SHA that does not exist
+func MockGitCommitNotFound(org, repo, sha string) {
+	gock.New("https://api.github.com").
+		Get("/repos/" + org + "/" + repo + "/commits/" + sha).
+		Reply(404).
+		JSON(map[string]interface{}{
+			"message": "Not Found",
+		})
+}
+
 // MockGitCommitBySHA mocks getting a commit by short SHA (for git-describe versions)
 func MockGitCommitBySHA(org, repo, shortSHA, fullSHA string) {
 	gock.New("https://api.github.com").

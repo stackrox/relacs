@@ -77,6 +77,43 @@ func GetCommitForTag(ctx context.Context, c *client.Client, org, repo, tag strin
 	}, nil
 }
 
+// fullSHAPattern matches a full-length SHA-1 commit SHA.
+var fullSHAPattern = regexp.MustCompile(`^[0-9a-fA-F]{40}$`)
+
+// GetCommitBySHA verifies that a full-length commit SHA exists in the repository
+// and returns its commit info.
+func GetCommitBySHA(ctx context.Context, c *client.Client, org, repo, sha string) (CommitInfo, error) {
+	if !fullSHAPattern.MatchString(sha) {
+		return CommitInfo{}, fmt.Errorf("commit %q is not a full-length commit SHA: must be 40 hexadecimal characters", sha)
+	}
+	ghClient, err := c.GetGitHub()
+	if err != nil {
+		return CommitInfo{}, err
+	}
+	commit, _, err := ghClient.Repositories.GetCommit(ctx, org, repo, sha, nil)
+	if err != nil {
+		return CommitInfo{}, fmt.Errorf("failed to get commit %s in %s/%s: %w", sha, org, repo, err)
+	}
+	return CommitInfo{
+		SHA: *commit.SHA,
+	}, nil
+}
+
+// GetCommitForTagOrCommit resolves a Git tag or a full-length commit SHA to the
+// commit it refers to. Exactly one of tag and commit must be set.
+func GetCommitForTagOrCommit(ctx context.Context, c *client.Client, org, repo, tag, commit string) (CommitInfo, error) {
+	if tag != "" && commit != "" {
+		return CommitInfo{}, fmt.Errorf("only one of tag and commit can be provided")
+	}
+	if tag != "" {
+		return GetCommitForTag(ctx, c, org, repo, tag)
+	}
+	if commit != "" {
+		return GetCommitBySHA(ctx, c, org, repo, commit)
+	}
+	return CommitInfo{}, fmt.Errorf("either a tag or a commit must be provided")
+}
+
 // GetCommitFromACSVersion retrieves the commit SHA for a given ACS version
 func GetCommitFromACSVersion(ctx context.Context, c *client.Client, org, repo, acsVersion string) (CommitInfo, error) {
 	// Check if this is tagged (semVer) or a git describe tag

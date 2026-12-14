@@ -19,12 +19,17 @@ import (
 type PipelineRunsOutput struct {
 	Organization string              `json:"organization" yaml:"organization"`
 	Repository   string              `json:"repository" yaml:"repository"`
-	Tag          string              `json:"tag" yaml:"tag"`
+	Commit       string              `json:"commit,omitempty" yaml:"commit,omitempty"`
+	Tag          string              `json:"tag,omitempty" yaml:"tag,omitempty"`
 	PipelineRuns []PipelineRunOutput `json:"pipelineRuns" yaml:"pipelineRuns"`
 }
 
 func (p PipelineRunsOutput) String() string {
-	output := fmt.Sprintf("Input: %s/%s@%s\n", p.Organization, p.Repository, p.Tag)
+	ref := p.Tag
+	if ref == "" {
+		ref = p.Commit
+	}
+	output := fmt.Sprintf("Input: %s/%s@%s\n", p.Organization, p.Repository, ref)
 	output += fmt.Sprintln("Pipeline runs:")
 	output += renderPipelineRunsTable(p.PipelineRuns)
 	return output
@@ -74,20 +79,21 @@ func convertPipelineRunToOutput(pipelineRun kflx.PipelineRun) (PipelineRunOutput
 
 var listPipelineRunsCmd = &cobra.Command{
 	Use:   "list-pipelineruns",
-	Short: "List the pipeline runs for a given Git tag",
-	Long:  `Retrieve the pipeline runs associated with a specific Git tag`,
+	Short: "List the pipeline runs for a given Git tag or commit",
+	Long:  `Retrieve the pipeline runs associated with a specific Git tag or commit`,
 	RunE:  common.RunCommand(runListPipelineRuns),
 }
 
 func init() {
 	listPipelineRunsCmd.Flags().String("org", config.GitHubOrganization, "GitHub organization (optional)")
 	listPipelineRunsCmd.Flags().String("repo", config.MainGitHubRepository, "GitHub repository (optional)")
-	listPipelineRunsCmd.Flags().String("tag", "", "Git tag (required)")
+	listPipelineRunsCmd.Flags().String("commit", "", "Full-length commit SHA")
+	listPipelineRunsCmd.Flags().String("tag", "", "Git tag")
 	listPipelineRunsCmd.Flags().String("sort", "starttime", "Sort by starttime (creation timestamp) or name, ascending by default")
 	listPipelineRunsCmd.Flags().Bool("desc", false, "Sort in descending order")
 
-	//nolint:errcheck
-	listPipelineRunsCmd.MarkFlagRequired("tag")
+	listPipelineRunsCmd.MarkFlagsOneRequired("commit", "tag")
+	listPipelineRunsCmd.MarkFlagsMutuallyExclusive("commit", "tag")
 }
 
 func runListPipelineRuns(cmd *cobra.Command, args []string, c *client.Client) (any, error) {
@@ -95,16 +101,24 @@ func runListPipelineRuns(cmd *cobra.Command, args []string, c *client.Client) (a
 	// Get flag values
 	org, _ := cmd.Flags().GetString("org")
 	repo, _ := cmd.Flags().GetString("repo")
+	commit, _ := cmd.Flags().GetString("commit")
 	tag, _ := cmd.Flags().GetString("tag")
 	sortBy, _ := cmd.Flags().GetString("sort")
 	descending, _ := cmd.Flags().GetBool("desc")
 
-	pipelineRuns, err := konflux.ListPipelineRunsForTag(ctx, c, org, repo, tag)
+	pipelineRuns, err := konflux.ListPipelineRuns(ctx, c, konflux.ListPipelineRunsOptions{
+		Commit: commit,
+		Tag:    tag,
+		Org:    org,
+		Repo:   repo,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to list pipeline runs: %w", err)
 	}
 
-	fmt.Fprintln(os.Stderr, "NOTE: This output includes pipeline runs for `/retest tag:<tag>` comments. Retest comments in the form `/retest branch:<release branch>` will not be included.")
+	if tag != "" {
+		fmt.Fprintln(os.Stderr, "NOTE: This output includes pipeline runs for `/retest tag:<tag>` comments. Retest comments in the form `/retest branch:<release branch>` will not be included.")
+	}
 
 	convertedPipelineRuns, err := convertPipelineRunsToOutput(pipelineRuns)
 	if err != nil {
@@ -125,6 +139,7 @@ func runListPipelineRuns(cmd *cobra.Command, args []string, c *client.Client) (a
 	return PipelineRunsOutput{
 		Organization: org,
 		Repository:   repo,
+		Commit:       commit,
 		Tag:          tag,
 		PipelineRuns: convertedPipelineRuns,
 	}, nil
