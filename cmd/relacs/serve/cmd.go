@@ -51,10 +51,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to parse tag template: %w", err)
 	}
 
-	c, err := client.NewClient()
-	if err != nil {
-		return fmt.Errorf("failed to create client: %w", err)
-	}
+	c := client.NewClient()
 
 	staticFS, err := fs.Sub(templateFS, "templates/static")
 	if err != nil {
