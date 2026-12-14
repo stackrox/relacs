@@ -3,6 +3,7 @@ package jira
 import (
 	"context"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/stackrox/relacs/cmd/relacs/konflux"
 	jiraclient "github.com/stackrox/relacs/pkg/client/jira"
+	"github.com/stackrox/relacs/pkg/config"
 	"github.com/stackrox/relacs/tests/helpers"
 	"github.com/stretchr/testify/suite"
 )
@@ -115,6 +117,63 @@ func (s *PreviewReleaseIssuesTestSuite) TestFetchReleaseIssues_MultiplePages() {
 	s.Equal("ROX-123", issues[0].Key)
 	s.Equal("ROX-456", issues[1].Key)
 	s.Equal("ROX-789", issues[2].Key)
+	s.True(gock.IsDone())
+}
+
+func (s *PreviewReleaseIssuesTestSuite) TestFetchReleaseIssues_EmptyPageContinues() {
+	helpers.MockJiraTokenValid()
+	// An empty page with a next token must not end the search.
+	helpers.MockJiraSearchIssues(jiraclient.BuildReleaseDataJQL(previewTestTag),
+		[]string{"ROX-123"},
+		[]string{},
+		[]string{"ROX-456"},
+	)
+
+	testClient, err := helpers.SetupTestClient()
+	s.Require().NoError(err)
+
+	issues, err := testClient.GetJira().FetchReleaseIssues(previewTestTag)
+
+	s.NoError(err)
+	s.Require().Len(issues, 2)
+	s.Equal("ROX-123", issues[0].Key)
+	s.Equal("ROX-456", issues[1].Key)
+	s.True(gock.IsDone())
+}
+
+func (s *PreviewReleaseIssuesTestSuite) TestFetchReleaseIssues_RepeatedPageToken() {
+	helpers.MockJiraTokenValid()
+	jql := jiraclient.BuildReleaseDataJQL(previewTestTag)
+
+	// The second page returns the same token again; the loop must error
+	// instead of fetching the same page forever.
+	gock.New(config.JiraBaseURL).
+		Get("/rest/api/3/search/jql").
+		MatchParam("jql", regexp.QuoteMeta(jql)).
+		MatchParam("nextPageToken", "stuck-token").
+		Reply(200).
+		JSON(map[string]interface{}{
+			"issues":        []map[string]interface{}{{"key": "ROX-456"}},
+			"isLast":        false,
+			"nextPageToken": "stuck-token",
+		})
+	gock.New(config.JiraBaseURL).
+		Get("/rest/api/3/search/jql").
+		MatchParam("jql", regexp.QuoteMeta(jql)).
+		Reply(200).
+		JSON(map[string]interface{}{
+			"issues":        []map[string]interface{}{{"key": "ROX-123"}},
+			"isLast":        false,
+			"nextPageToken": "stuck-token",
+		})
+
+	testClient, err := helpers.SetupTestClient()
+	s.Require().NoError(err)
+
+	_, err = testClient.GetJira().FetchReleaseIssues(previewTestTag)
+
+	s.Require().Error(err)
+	s.Contains(err.Error(), "same page token")
 	s.True(gock.IsDone())
 }
 

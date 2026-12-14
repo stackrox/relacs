@@ -316,8 +316,11 @@ func (c *Client) searchIssues(jql string) ([]Issue, error) {
 		// Add issues from this page
 		allIssues = append(allIssues, searchResp.Issues...)
 
-		if searchResp.IsLast || len(searchResp.Issues) == 0 || searchResp.NextPageToken == "" {
+		if searchResp.IsLast || searchResp.NextPageToken == "" {
 			break
+		}
+		if searchResp.NextPageToken == nextPageToken {
+			return nil, fmt.Errorf("jira search returned the same page token %q twice", nextPageToken)
 		}
 		nextPageToken = searchResp.NextPageToken
 	}
