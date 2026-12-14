@@ -21,6 +21,7 @@ func init() {
 	KonfluxCmd.AddCommand(getReleasedOperatorBundleImageCmd)
 	KonfluxCmd.AddCommand(listConformaViolationsCmd)
 	KonfluxCmd.AddCommand(listReleasesCmd)
+	KonfluxCmd.AddCommand(listPipelineRunsCmd)
 	KonfluxCmd.AddCommand(listPipelineRunsForTagCmd)
 	// TODO ROX-37182: consider merging the prepare-stage-release and prepare-stage-cdn-release commands
 	KonfluxCmd.AddCommand(prepareStageReleaseCmd)
