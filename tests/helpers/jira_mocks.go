@@ -1,6 +1,7 @@
 package helpers
 
 import (
+	"fmt"
 	"regexp"
 	"strconv"
 
@@ -14,7 +15,7 @@ func MockJiraTokenValid() {
 		Get("/rest/api/3/myself").
 		Reply(200).
 		JSON(map[string]interface{}{
-			"accountId": "test-account",
+			"accountId":    "test-account",
 			"emailAddress": "test@example.com",
 		})
 }
@@ -55,23 +56,38 @@ func MockUnreleasedProjectVersions(versionNames ...string) {
 		})
 }
 
-// MockJiraSearchIssues mocks a JQL search response returning the given issue keys.
-func MockJiraSearchIssues(jql string, keys ...string) {
-	issues := make([]map[string]interface{}, len(keys))
-	for i, key := range keys {
-		issues[i] = map[string]interface{}{"key": key}
+// MockJiraSearchIssues mocks a JQL search response with the given pages of
+// issue keys. Non-final pages return a nextPageToken that the follow-up
+// request must repeat together with the original query parameters, mirroring
+// the enhanced search API.
+func MockJiraSearchIssues(jql string, pages ...[]string) {
+	// gock matches mocks in registration order and cannot express an absent
+	// query parameter, so pages are registered in reverse: every page after
+	// the first carries a nextPageToken constraint, and only the first page
+	// matches requests without a token.
+	for i := len(pages) - 1; i >= 0; i-- {
+		isLast := i == len(pages)-1
+		keys := pages[i]
+		issues := make([]map[string]interface{}, len(keys))
+		for j, key := range keys {
+			issues[j] = map[string]interface{}{"key": key}
+		}
+		body := map[string]interface{}{
+			"issues": issues,
+			"isLast": isLast,
+		}
+		mock := gock.New(config.JiraBaseURL).
+			Get("/rest/api/3/search/jql").
+			// gock matches param values as regexes, so the JQL must be quoted.
+			MatchParam("jql", regexp.QuoteMeta(jql))
+		if i > 0 {
+			mock.MatchParam("nextPageToken", fmt.Sprintf("page-%d", i))
+		}
+		if !isLast {
+			body["nextPageToken"] = fmt.Sprintf("page-%d", i+1)
+		}
+		mock.Reply(200).JSON(body)
 	}
-	gock.New(config.JiraBaseURL).
-		Get("/rest/api/3/search/jql").
-		// gock matches param values as regexes, so the JQL must be quoted.
-		MatchParam("jql", regexp.QuoteMeta(jql)).
-		Reply(200).
-		JSON(map[string]interface{}{
-			"issues":     issues,
-			"total":      len(issues),
-			"startAt":    0,
-			"maxResults": config.JiraPageSize,
-		})
 }
 
 // MockJiraIssue mocks a successful GetIssueFromKey response

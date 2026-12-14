@@ -259,10 +259,13 @@ func (c *Client) FetchReleaseData(snapshot konflux.Snapshot) (*ReleaseData, erro
 	return releaseData, nil
 }
 
-// searchIssues performs a JQL search and returns all issues using pagination
+// searchIssues performs a JQL search and returns all issues using pagination.
+// The enhanced search API pages via nextPageToken: continuation requests must
+// repeat the original query parameters together with the token, and offsets
+// (startAt) are ignored by the server.
 func (c *Client) searchIssues(jql string) ([]Issue, error) {
 	var allIssues []Issue
-	startAt := 0
+	var nextPageToken string
 
 	for {
 		// Build the search URL using v3 API
@@ -273,7 +276,9 @@ func (c *Client) searchIssues(jql string) ([]Issue, error) {
 		params.Add("jql", jql)
 		params.Add("fields", fmt.Sprintf("issuetype,%s,%s,%s", config.JiraCVEIDField, config.JiraComponentNameField, config.JiraSeverityField))
 		params.Add("maxResults", fmt.Sprintf("%d", config.JiraPageSize))
-		params.Add("startAt", fmt.Sprintf("%d", startAt))
+		if nextPageToken != "" {
+			params.Add("nextPageToken", nextPageToken)
+		}
 
 		fullURL := fmt.Sprintf("%s?%s", searchURL, params.Encode())
 
@@ -311,13 +316,10 @@ func (c *Client) searchIssues(jql string) ([]Issue, error) {
 		// Add issues from this page
 		allIssues = append(allIssues, searchResp.Issues...)
 
-		// Check if we need to fetch more pages
-		if len(searchResp.Issues) == 0 || startAt+len(searchResp.Issues) >= searchResp.Total {
+		if searchResp.IsLast || len(searchResp.Issues) == 0 || searchResp.NextPageToken == "" {
 			break
 		}
-
-		// Move to next page
-		startAt += len(searchResp.Issues)
+		nextPageToken = searchResp.NextPageToken
 	}
 
 	return allIssues, nil

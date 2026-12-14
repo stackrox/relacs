@@ -53,12 +53,11 @@ type IssueType struct {
 	Name string `json:"name"`
 }
 
-// SearchResponse represents Jira search API response
+// SearchResponse represents the Jira enhanced search API response
 type SearchResponse struct {
-	Issues     []Issue `json:"issues"`
-	Total      int     `json:"total"`
-	StartAt    int     `json:"startAt"`
-	MaxResults int     `json:"maxResults"`
+	Issues        []Issue `json:"issues"`
+	NextPageToken string  `json:"nextPageToken"`
+	IsLast        bool    `json:"isLast"`
 }
 
 // CVE represents a CVE with component information

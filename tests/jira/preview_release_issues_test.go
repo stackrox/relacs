@@ -52,7 +52,7 @@ func (s *PreviewReleaseIssuesTestSuite) TestReleaseDataSearchURL() {
 
 func (s *PreviewReleaseIssuesTestSuite) TestRunPreviewReleaseIssues_Text() {
 	helpers.MockJiraTokenValid()
-	helpers.MockJiraSearchIssues(jiraclient.BuildReleaseDataJQL(previewTestTag), "ROX-123", "ROX-456")
+	helpers.MockJiraSearchIssues(jiraclient.BuildReleaseDataJQL(previewTestTag), []string{"ROX-123", "ROX-456"})
 
 	testClient, err := helpers.SetupTestClient()
 	s.Require().NoError(err)
@@ -98,9 +98,29 @@ func (s *PreviewReleaseIssuesTestSuite) TestRunPreviewReleaseIssues_InvalidTag()
 	s.True(gock.IsDone())
 }
 
+func (s *PreviewReleaseIssuesTestSuite) TestFetchReleaseIssues_MultiplePages() {
+	helpers.MockJiraTokenValid()
+	helpers.MockJiraSearchIssues(jiraclient.BuildReleaseDataJQL(previewTestTag),
+		[]string{"ROX-123", "ROX-456"},
+		[]string{"ROX-789"},
+	)
+
+	testClient, err := helpers.SetupTestClient()
+	s.Require().NoError(err)
+
+	issues, err := testClient.GetJira().FetchReleaseIssues(previewTestTag)
+
+	s.NoError(err)
+	s.Require().Len(issues, 3)
+	s.Equal("ROX-123", issues[0].Key)
+	s.Equal("ROX-456", issues[1].Key)
+	s.Equal("ROX-789", issues[2].Key)
+	s.True(gock.IsDone())
+}
+
 func (s *PreviewReleaseIssuesTestSuite) TestFetchReleaseIssues() {
 	helpers.MockJiraTokenValid()
-	helpers.MockJiraSearchIssues(jiraclient.BuildReleaseDataJQL(previewTestTag), "ROX-123")
+	helpers.MockJiraSearchIssues(jiraclient.BuildReleaseDataJQL(previewTestTag), []string{"ROX-123"})
 
 	testClient, err := helpers.SetupTestClient()
 	s.Require().NoError(err)
