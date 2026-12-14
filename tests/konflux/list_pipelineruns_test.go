@@ -58,7 +58,7 @@ func (s *ListPipelineRunsTestSuite) TestListPipelineRuns_TagFiltersToTagBranch()
 	s.True(gock.IsDone())
 }
 
-func (s *ListPipelineRunsTestSuite) TestListPipelineRuns_CommitReturnsAllRuns() {
+func (s *ListPipelineRunsTestSuite) TestListPipelineRuns_CommitExcludesTaggedRuns() {
 	helpers.MockGitCommitBySHA(listPLRTestOrg, listPLRTestRepo, listPLRTestSHA, listPLRTestSHA)
 	s.mockPipelineRuns([]map[string]interface{}{
 		pipelineRunFixture("run-on-tag", "uid-1", "refs/tags/4.10.0", "2026-12-01T11:00:00Z"),
@@ -67,6 +67,23 @@ func (s *ListPipelineRunsTestSuite) TestListPipelineRuns_CommitReturnsAllRuns() 
 
 	runs, err := s.listPipelineRuns(relacskonflux.ListPipelineRunsOptions{
 		Org: listPLRTestOrg, Repo: listPLRTestRepo, Commit: listPLRTestSHA,
+	})
+
+	s.NoError(err)
+	s.Len(runs, 1)
+	s.Equal("run-on-branch", runs[0].Metadata.Name)
+	s.True(gock.IsDone())
+}
+
+func (s *ListPipelineRunsTestSuite) TestListPipelineRuns_CommitIncludeTaggedRuns() {
+	helpers.MockGitCommitBySHA(listPLRTestOrg, listPLRTestRepo, listPLRTestSHA, listPLRTestSHA)
+	s.mockPipelineRuns([]map[string]interface{}{
+		pipelineRunFixture("run-on-tag", "uid-1", "refs/tags/4.10.0", "2026-12-01T11:00:00Z"),
+		pipelineRunFixture("run-on-branch", "uid-2", "refs/heads/main", "2026-12-01T10:00:00Z"),
+	})
+
+	runs, err := s.listPipelineRuns(relacskonflux.ListPipelineRunsOptions{
+		Org: listPLRTestOrg, Repo: listPLRTestRepo, Commit: listPLRTestSHA, IncludeTaggedRuns: true,
 	})
 
 	s.NoError(err)

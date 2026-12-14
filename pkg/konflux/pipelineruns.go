@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strings"
 
 	"github.com/stackrox/relacs/pkg/client"
 	kflx "github.com/stackrox/relacs/pkg/client/konflux"
@@ -12,10 +13,11 @@ import (
 )
 
 type ListPipelineRunsOptions struct {
-	Commit string
-	Tag    string
-	Org    string
-	Repo   string
+	Commit            string
+	Tag               string
+	IncludeTaggedRuns bool
+	Org               string
+	Repo              string
 }
 
 func ListPipelineRuns(ctx context.Context, c *client.Client, opts ListPipelineRunsOptions) ([]kflx.PipelineRun, error) {
@@ -30,12 +32,21 @@ func ListPipelineRuns(ctx context.Context, c *client.Client, opts ListPipelineRu
 		return nil, fmt.Errorf("failed to get pipeline runs: %w", err)
 	}
 
-	// With a tag, filter to runs for that tag, including retest/test tag:<tag> comments.
-	// With a commit, return all pipeline runs for the commit.
+	// With a tag, return only runs for that tag, including retest/test tag:<tag> comments.
+	// With a commit, return only pipelineruns that didn't run for a tag,
+	// unless IncludeTaggedRuns is set.
 	if opts.Tag != "" {
 		filteredPLRs := []kflx.PipelineRun{}
 		for _, plr := range pipelineRuns {
 			if plr.Metadata.Annotations["pipelinesascode.tekton.dev/branch"] == "refs/tags/"+opts.Tag {
+				filteredPLRs = append(filteredPLRs, plr)
+			}
+		}
+		pipelineRuns = filteredPLRs
+	} else if !opts.IncludeTaggedRuns {
+		filteredPLRs := []kflx.PipelineRun{}
+		for _, plr := range pipelineRuns {
+			if !strings.HasPrefix(plr.Metadata.Annotations["pipelinesascode.tekton.dev/branch"], "refs/tags/") {
 				filteredPLRs = append(filteredPLRs, plr)
 			}
 		}

@@ -90,6 +90,7 @@ func init() {
 	listPipelineRunsCmd.Flags().String("tag", "", "Git tag")
 	listPipelineRunsCmd.Flags().String("sort", "starttime", "Sort by starttime (creation timestamp) or name, ascending by default")
 	listPipelineRunsCmd.Flags().Bool("desc", false, "Sort in descending order")
+	listPipelineRunsCmd.Flags().Bool("include-tagged-runs", false, "Also include pipeline runs triggered by tags (only with --commit)")
 
 	listPipelineRunsCmd.MarkFlagsOneRequired("commit", "tag")
 	listPipelineRunsCmd.MarkFlagsMutuallyExclusive("commit", "tag")
@@ -104,12 +105,18 @@ func runListPipelineRuns(cmd *cobra.Command, args []string, c *client.Client) (a
 	tag, _ := cmd.Flags().GetString("tag")
 	sortBy, _ := cmd.Flags().GetString("sort")
 	descending, _ := cmd.Flags().GetBool("desc")
+	includeTaggedRuns, _ := cmd.Flags().GetBool("include-tagged-runs")
+
+	if includeTaggedRuns && commit == "" {
+		return nil, fmt.Errorf("--include-tagged-runs can only be used together with --commit")
+	}
 
 	pipelineRuns, err := konflux.ListPipelineRuns(ctx, c, konflux.ListPipelineRunsOptions{
-		Commit: commit,
-		Tag:    tag,
-		Org:    org,
-		Repo:   repo,
+		Commit:            commit,
+		Tag:               tag,
+		IncludeTaggedRuns: includeTaggedRuns,
+		Org:               org,
+		Repo:              repo,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to list pipeline runs: %w", err)
