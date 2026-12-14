@@ -3,7 +3,6 @@ package konflux
 import (
 	"bytes"
 	"fmt"
-	"os"
 	"time"
 
 	"github.com/olekukonko/tablewriter"
@@ -114,10 +113,6 @@ func runListPipelineRuns(cmd *cobra.Command, args []string, c *client.Client) (a
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to list pipeline runs: %w", err)
-	}
-
-	if tag != "" {
-		fmt.Fprintln(os.Stderr, "NOTE: This output includes pipeline runs for `/retest tag:<tag>` comments. Retest comments in the form `/retest branch:<release branch>` will not be included.")
 	}
 
 	convertedPipelineRuns, err := convertPipelineRunsToOutput(pipelineRuns)
