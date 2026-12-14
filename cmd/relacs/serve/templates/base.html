@@ -9,6 +9,7 @@
 <body>
     <nav>
         <a href="/">relacs</a>
+        {{block "nav-actions" .}}{{end}}
     </nav>
     <div class="container">
         {{block "content" .}}{{end}}
