@@ -92,6 +92,25 @@
 {{end}}
 {{end}}
 
+{{define "nav-actions"}}
+<div class="refresh-controls">
+    <button type="button" class="refresh-button" onclick="location.reload()">&#8635; Refresh</button>
+    <label class="switch-label">
+        <span class="switch">
+            <input type="checkbox" id="auto-refresh" onchange="applyAutoRefresh()">
+            <span class="switch-slider"></span>
+        </span>
+        Auto-refresh
+    </label>
+    <select id="auto-refresh-interval" class="refresh-interval" onchange="applyAutoRefresh()" aria-label="Auto-refresh interval">
+        <option value="30">30s</option>
+        <option value="60" selected>1m</option>
+        <option value="300">5m</option>
+        <option value="900">15m</option>
+    </select>
+</div>
+{{end}}
+
 {{define "content"}}
 <h1 style="margin-bottom: 1rem;">{{.Repo}}: {{.Tag}}</h1>
 
@@ -414,6 +433,27 @@
         if (event.target === document.getElementById(id)) {
             document.getElementById(id).style.display = 'none';
         }
+    }
+    // The auto-refresh state lives in the URL so it survives the reload it triggers.
+    var autoRefreshToggle = document.getElementById('auto-refresh');
+    var autoRefreshInterval = document.getElementById('auto-refresh-interval');
+    var autoRefreshTimer = null;
+    function applyAutoRefresh() {
+        clearTimeout(autoRefreshTimer);
+        var url = new URL(location.href);
+        if (autoRefreshToggle.checked) {
+            url.searchParams.set('autorefresh', autoRefreshInterval.value);
+            autoRefreshTimer = setTimeout(function () { location.reload(); }, autoRefreshInterval.value * 1000);
+        } else {
+            url.searchParams.delete('autorefresh');
+        }
+        history.replaceState(null, '', url);
+    }
+    var autoRefreshParam = new URLSearchParams(location.search).get('autorefresh');
+    if (autoRefreshInterval.querySelector('option[value="' + autoRefreshParam + '"]')) {
+        autoRefreshInterval.value = autoRefreshParam;
+        autoRefreshToggle.checked = true;
+        applyAutoRefresh();
     }
     function copyRetestCommands(id, button) {
         var text = document.getElementById(id).textContent.trim();
