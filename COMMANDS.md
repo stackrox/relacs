@@ -35,6 +35,7 @@ Commands for interacting with Konflux build system
 | list-releases | List Konflux releases by commit SHA or tag |
 | prepare-stage-cdn-release | Prepare a Release CR for CDN binary publishing to stage |
 | prepare-stage-release | Prepare a given Konflux stage release |
+| preview-release-issues | Preview the Jira issues included in a release |
 | promote-cdn-release-to-prod | Promote Konflux stage CDN releases to production |
 | promote-release-to-prod | Promote a given Konflux stage release to production |
 
