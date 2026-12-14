@@ -21,7 +21,8 @@ func GetOutputFormat(cmd *cobra.Command) (string, error) {
 }
 
 // SortRows sorts rows in place using the comparator for the given key, preserving equal rows' order.
-func SortRows[T any](rows []T, key string, comparators map[string]func(T, T) bool) error {
+// Comparators define ascending order; descending reverses the comparison.
+func SortRows[T any](rows []T, key string, descending bool, comparators map[string]func(T, T) bool) error {
 	less, ok := comparators[key]
 	if !ok {
 		keys := make([]string, 0, len(comparators))
@@ -33,6 +34,9 @@ func SortRows[T any](rows []T, key string, comparators map[string]func(T, T) boo
 	}
 
 	sort.SliceStable(rows, func(i, j int) bool {
+		if descending {
+			return less(rows[j], rows[i])
+		}
 		return less(rows[i], rows[j])
 	})
 	return nil
