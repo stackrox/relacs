@@ -156,6 +156,37 @@ func ExtractCVEKeyAndYear(cve string) (string, string, error) {
 	return strings.ToUpper(matches[0]), matches[2], nil
 }
 
+// BuildReleaseDataJQL returns the JQL query used to fetch release data from
+// Jira for the given fix version.
+func BuildReleaseDataJQL(fixVersion string) string {
+	return fmt.Sprintf(config.JiraReleaseDataQuery, fixVersion)
+}
+
+// ReleaseDataSearchURL returns the Jira web UI search URL for the release data
+// of the given fix version.
+func ReleaseDataSearchURL(fixVersion string) string {
+	return fmt.Sprintf("%s/issues?jql=%s", config.JiraBaseURL, url.QueryEscape(BuildReleaseDataJQL(fixVersion)))
+}
+
+// IssueURL returns the Jira web UI URL of an issue.
+func IssueURL(key string) string {
+	return fmt.Sprintf("%s/browse/%s", config.JiraBaseURL, key)
+}
+
+// FetchReleaseIssues returns the issues matching the release data JQL for the
+// given fix version.
+func (c *Client) FetchReleaseIssues(fixVersion string) ([]Issue, error) {
+	if err := c.init(); err != nil {
+		return nil, err
+	}
+
+	issues, err := c.searchIssues(BuildReleaseDataJQL(fixVersion))
+	if err != nil {
+		return nil, fmt.Errorf("failed to search issues: %w", err)
+	}
+	return issues, nil
+}
+
 // FetchReleaseData fetches issues and CVEs from Jira using JQL
 func (c *Client) FetchReleaseData(snapshot konflux.Snapshot) (*ReleaseData, error) {
 	if err := c.init(); err != nil {
@@ -167,12 +198,8 @@ func (c *Client) FetchReleaseData(snapshot konflux.Snapshot) (*ReleaseData, erro
 	if err != nil {
 		return nil, fmt.Errorf("failed to get version: %w", err)
 	}
-	jql := fmt.Sprintf(config.JiraReleaseDataQuery, version)
-	if jql == "" {
-		return nil, fmt.Errorf("JQL query cannot be empty")
-	}
 
-	issues, err := c.searchIssues(jql)
+	issues, err := c.searchIssues(BuildReleaseDataJQL(version.String()))
 	if err != nil {
 		return nil, fmt.Errorf("failed to search issues: %w", err)
 	}

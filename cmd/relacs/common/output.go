@@ -94,6 +94,14 @@ func FormatOutput(format string, output any) error {
 		s := fmt.Sprint(output)
 		fmt.Println(strings.TrimRight(s, "\r\n"))
 		return nil
+	case "query":
+		// The command returns the raw query string; print it as-is.
+		s := fmt.Sprint(output)
+		fmt.Println(strings.TrimRight(s, "\r\n"))
+		return nil
+	case "browser":
+		// Opening the browser is a side effect performed by the command.
+		return nil
 	default:
 		return fmt.Errorf("unsupported output format: %s", format)
 	}

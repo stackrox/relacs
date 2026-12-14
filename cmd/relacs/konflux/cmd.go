@@ -26,6 +26,7 @@ func init() {
 	// TODO ROX-37182: consider merging the prepare-stage-release and prepare-stage-cdn-release commands
 	KonfluxCmd.AddCommand(prepareStageCdnReleaseCmd)
 	KonfluxCmd.AddCommand(prepareStageReleaseCmd)
+	KonfluxCmd.AddCommand(previewReleaseIssuesCmd)
 	KonfluxCmd.AddCommand(promoteCdnReleaseToProdCmd)
 	KonfluxCmd.AddCommand(promoteReleaseToProdCmd)
 }

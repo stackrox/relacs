@@ -1,0 +1,121 @@
+package jira
+
+import (
+	"context"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/h2non/gock"
+	"github.com/spf13/cobra"
+	"github.com/stackrox/relacs/cmd/relacs/konflux"
+	jiraclient "github.com/stackrox/relacs/pkg/client/jira"
+	"github.com/stackrox/relacs/tests/helpers"
+	"github.com/stretchr/testify/suite"
+)
+
+const previewTestTag = "4.11.0"
+
+func TestPreviewReleaseIssuesTestSuite(t *testing.T) {
+	suite.Run(t, new(PreviewReleaseIssuesTestSuite))
+}
+
+type PreviewReleaseIssuesTestSuite struct {
+	suite.Suite
+	ctx context.Context
+}
+
+func (s *PreviewReleaseIssuesTestSuite) SetupTest() {
+	s.ctx = context.Background()
+}
+
+func (s *PreviewReleaseIssuesTestSuite) TearDownTest() {
+	helpers.TearDownGock()
+}
+
+func (s *PreviewReleaseIssuesTestSuite) TestBuildReleaseDataJQL() {
+	jql := jiraclient.BuildReleaseDataJQL(previewTestTag)
+
+	s.Contains(jql, "project = 'Red Hat Advanced Cluster Security'")
+	s.Contains(jql, "fixVersion = "+previewTestTag)
+}
+
+func (s *PreviewReleaseIssuesTestSuite) TestReleaseDataSearchURL() {
+	searchURL := jiraclient.ReleaseDataSearchURL(previewTestTag)
+
+	s.True(strings.HasPrefix(searchURL, "https://redhat.atlassian.net/issues?jql="))
+	encoded := strings.TrimPrefix(searchURL, "https://redhat.atlassian.net/issues?jql=")
+	decoded, err := url.QueryUnescape(encoded)
+	s.Require().NoError(err)
+	s.Equal(jiraclient.BuildReleaseDataJQL(previewTestTag), decoded)
+}
+
+func (s *PreviewReleaseIssuesTestSuite) TestRunPreviewReleaseIssues_Text() {
+	helpers.MockJiraTokenValid()
+	helpers.MockJiraSearchIssues(jiraclient.BuildReleaseDataJQL(previewTestTag), "ROX-123", "ROX-456")
+
+	testClient, err := helpers.SetupTestClient()
+	s.Require().NoError(err)
+	cmd := s.createCommand("text")
+
+	output, err := konflux.RunPreviewReleaseIssues(cmd, []string{}, testClient)
+
+	s.NoError(err)
+	preview, ok := output.(konflux.PreviewReleaseIssuesOutput)
+	s.Require().True(ok)
+	s.Equal(previewTestTag, preview.Tag)
+	s.Require().Len(preview.Issues, 2)
+	s.Equal("ROX-123", preview.Issues[0].Key)
+	s.Equal("https://redhat.atlassian.net/browse/ROX-123", preview.Issues[0].URL)
+	s.Equal("ROX-456", preview.Issues[1].Key)
+	s.True(gock.IsDone())
+}
+
+func (s *PreviewReleaseIssuesTestSuite) TestRunPreviewReleaseIssues_Query() {
+	testClient, err := helpers.SetupTestClient()
+	s.Require().NoError(err)
+	cmd := s.createCommand("query")
+
+	output, err := konflux.RunPreviewReleaseIssues(cmd, []string{}, testClient)
+
+	s.NoError(err)
+	s.Equal(jiraclient.BuildReleaseDataJQL(previewTestTag), output)
+	// The query mode must not query Jira at all.
+	s.True(gock.IsDone())
+}
+
+func (s *PreviewReleaseIssuesTestSuite) TestRunPreviewReleaseIssues_InvalidTag() {
+	testClient, err := helpers.SetupTestClient()
+	s.Require().NoError(err)
+	cmd := helpers.NewMockCommand()
+	s.Require().NoError(helpers.SetFlag(cmd, "tag", "not-a-version"))
+	s.Require().NoError(helpers.SetFlag(cmd, "output", "text"))
+
+	_, err = konflux.RunPreviewReleaseIssues(cmd, []string{}, testClient)
+
+	s.Require().Error(err)
+	s.Contains(err.Error(), "invalid tag")
+	s.True(gock.IsDone())
+}
+
+func (s *PreviewReleaseIssuesTestSuite) TestFetchReleaseIssues() {
+	helpers.MockJiraTokenValid()
+	helpers.MockJiraSearchIssues(jiraclient.BuildReleaseDataJQL(previewTestTag), "ROX-123")
+
+	testClient, err := helpers.SetupTestClient()
+	s.Require().NoError(err)
+
+	issues, err := testClient.GetJira().FetchReleaseIssues(previewTestTag)
+
+	s.NoError(err)
+	s.Require().Len(issues, 1)
+	s.Equal("ROX-123", issues[0].Key)
+	s.True(gock.IsDone())
+}
+
+func (s *PreviewReleaseIssuesTestSuite) createCommand(outputFormat string) *cobra.Command {
+	cmd := helpers.NewMockCommand()
+	s.Require().NoError(helpers.SetFlag(cmd, "tag", previewTestTag))
+	s.Require().NoError(helpers.SetFlag(cmd, "output", outputFormat))
+	return cmd
+}

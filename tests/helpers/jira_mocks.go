@@ -1,6 +1,7 @@
 package helpers
 
 import (
+	"regexp"
 	"strconv"
 
 	"github.com/h2non/gock"
@@ -51,6 +52,25 @@ func MockUnreleasedProjectVersions(versionNames ...string) {
 			"total":      len(values),
 			"isLast":     true,
 			"values":     values,
+		})
+}
+
+// MockJiraSearchIssues mocks a JQL search response returning the given issue keys.
+func MockJiraSearchIssues(jql string, keys ...string) {
+	issues := make([]map[string]interface{}, len(keys))
+	for i, key := range keys {
+		issues[i] = map[string]interface{}{"key": key}
+	}
+	gock.New(config.JiraBaseURL).
+		Get("/rest/api/3/search/jql").
+		// gock matches param values as regexes, so the JQL must be quoted.
+		MatchParam("jql", regexp.QuoteMeta(jql)).
+		Reply(200).
+		JSON(map[string]interface{}{
+			"issues":     issues,
+			"total":      len(issues),
+			"startAt":    0,
+			"maxResults": config.JiraPageSize,
 		})
 }
 
