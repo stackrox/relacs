@@ -19,6 +19,7 @@ func init() {
 	KonfluxCmd.AddCommand(getReleasedOperatorBundleImageCmd)
 	KonfluxCmd.AddCommand(listConformaRunsCmd)
 	KonfluxCmd.AddCommand(listConformaViolationsCmd)
+	KonfluxCmd.AddCommand(listFBCImagesCmd)
 	KonfluxCmd.AddCommand(listPipelineRunsCmd)
 	KonfluxCmd.AddCommand(listPipelineRunsForTagCmd)
 	KonfluxCmd.AddCommand(listReleasesCmd)
