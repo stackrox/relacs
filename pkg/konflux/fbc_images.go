@@ -23,10 +23,9 @@ type FBCImage struct {
 
 func ListFBCImages(ctx context.Context, c *client.Client, commit string) ([]FBCImage, error) {
 	pipelineRuns, err := ListPipelineRuns(ctx, c, ListPipelineRunsOptions{
-		Commit:            commit,
-		IncludeTaggedRuns: true,
-		Org:               config.GitHubOrganization,
-		Repo:              config.OperatorIndexRepository,
+		Commit: commit,
+		Org:    config.GitHubOrganization,
+		Repo:   config.OperatorIndexRepository,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to list pipeline runs: %w", err)
