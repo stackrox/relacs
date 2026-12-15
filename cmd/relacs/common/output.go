@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"sort"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -17,6 +18,28 @@ func GetOutputFormat(cmd *cobra.Command) (string, error) {
 		return "", fmt.Errorf("failed to get output format: %w", err)
 	}
 	return format, nil
+}
+
+// SortRows sorts rows in place using the comparator for the given key, preserving equal rows' order.
+// Comparators define ascending order; descending reverses the comparison.
+func SortRows[T any](rows []T, key string, descending bool, comparators map[string]func(T, T) bool) error {
+	less, ok := comparators[key]
+	if !ok {
+		keys := make([]string, 0, len(comparators))
+		for k := range comparators {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		return fmt.Errorf("invalid --sort value %q: must be one of %s", key, strings.Join(keys, ", "))
+	}
+
+	sort.SliceStable(rows, func(i, j int) bool {
+		if descending {
+			return less(rows[j], rows[i])
+		}
+		return less(rows[i], rows[j])
+	})
+	return nil
 }
 
 // MultiDocYAML is a slice of values rendered as separate YAML documents separated by ---.
