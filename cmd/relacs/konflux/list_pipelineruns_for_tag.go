@@ -86,10 +86,8 @@ func init() {
 	listPipelineRunsForTagCmd.Flags().String("org", config.GitHubOrganization, "GitHub organization (optional)")
 	listPipelineRunsForTagCmd.Flags().String("repo", config.MainGitHubRepository, "GitHub repository (optional)")
 	listPipelineRunsForTagCmd.Flags().String("tag", "", "Git tag (required)")
-	listPipelineRunsForTagCmd.Flags().String("sort", "starttime", "Sort by starttime (creation timestamp) or name")
-	listPipelineRunsForTagCmd.Flags().Bool("asc", false, "Sort in ascending order (default)")
+	listPipelineRunsForTagCmd.Flags().String("sort", "starttime", "Sort by starttime (creation timestamp) or name, ascending by default")
 	listPipelineRunsForTagCmd.Flags().Bool("desc", false, "Sort in descending order")
-	listPipelineRunsForTagCmd.MarkFlagsMutuallyExclusive("asc", "desc")
 
 	//nolint:errcheck
 	listPipelineRunsForTagCmd.MarkFlagRequired("tag")
