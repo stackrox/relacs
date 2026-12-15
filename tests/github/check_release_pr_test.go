@@ -62,6 +62,10 @@ func (s *ReleasePRCheckTestSuite) mockValidJiraFlow(issueKey, status, resolution
 	helpers.MockJiraIssue(issueKey, status, resolution, expectedFixVersion)
 }
 
+func (s *ReleasePRCheckTestSuite) mockMergeWindow(version, status string) {
+	helpers.MockMergeWindowFile(org, repo, version, status)
+}
+
 func (s *ReleasePRCheckTestSuite) mockListingReviews(prNumber int, reviews []helpers.ReviewData) {
 	helpers.MockGetCurrentUser()
 	helpers.MockListReviews(org, repo, prNumber, reviews)
@@ -73,6 +77,8 @@ func (s *ReleasePRCheckTestSuite) TestReleasePRCheck_Success() {
 	author := "developer"
 
 	helpers.MockGetPullRequest(org, repo, prNumber, title, author, "release-4.8")
+
+	s.mockMergeWindow("4.8", "OPEN")
 	s.mockValidJiraFlow("ROX-12345", "Release Pending", "", "4.8.1", "4.8.2", "4.8.1", "4.9.0")
 	s.mockListingReviews(prNumber, []helpers.ReviewData{})
 	helpers.MockPostCommentToPR(org, repo, prNumber)
@@ -93,6 +99,8 @@ func (s *ReleasePRCheckTestSuite) TestReleasePRCheck_BotAuthor_Konflux() {
 	prNumber := 125
 
 	helpers.MockGetPullRequest(org, repo, prNumber, "Automated update", "red-hat-konflux[bot]", "release-4.8")
+
+	s.mockMergeWindow("4.8", "OPEN")
 	s.mockListingReviews(prNumber, []helpers.ReviewData{})
 	helpers.MockPostCommentToPR(org, repo, prNumber)
 
@@ -112,6 +120,8 @@ func (s *ReleasePRCheckTestSuite) TestReleasePRCheck_BotAuthor_RhacsBot_ChorePre
 	prNumber := 138
 
 	helpers.MockGetPullRequest(org, repo, prNumber, "chore(deps): update dependencies", "rhacs-bot", "release-4.8")
+
+	s.mockMergeWindow("4.8", "OPEN")
 	s.mockListingReviews(prNumber, []helpers.ReviewData{})
 	helpers.MockPostCommentToPR(org, repo, prNumber)
 
@@ -131,6 +141,8 @@ func (s *ReleasePRCheckTestSuite) TestReleasePRCheck_BotAuthor_RhacsBot_NoChoreP
 	prNumber := 139
 
 	helpers.MockGetPullRequest(org, repo, prNumber, "ROX-12345: backport fix", "rhacs-bot", "release-4.8")
+
+	s.mockMergeWindow("4.8", "OPEN")
 	s.mockValidJiraFlow("ROX-12345", "Release Pending", "", "4.8.1", "4.8.2", "4.8.1", "4.9.0")
 	s.mockListingReviews(prNumber, []helpers.ReviewData{})
 	helpers.MockPostCommentToPR(org, repo, prNumber)
@@ -151,6 +163,8 @@ func (s *ReleasePRCheckTestSuite) TestReleasePRCheck_BotAuthor_RhacsBot_NoChoreP
 	prNumber := 147
 
 	helpers.MockGetPullRequest(org, repo, prNumber, "ROX-12345: backport fix", "rhacs-bot", "release-4.8")
+
+	s.mockMergeWindow("4.8", "OPEN")
 	s.mockValidJiraFlow("ROX-12345", "In Progress", "", "4.8.0", "4.8.0")
 	s.mockListingReviews(prNumber, []helpers.ReviewData{})
 	helpers.MockPostCommentToPR(org, repo, prNumber)
@@ -210,6 +224,8 @@ func (s *ReleasePRCheckTestSuite) TestReleasePRCheck_NoUnreleasedFixVersion() {
 	prNumber := 128
 
 	helpers.MockGetPullRequest(org, repo, prNumber, "ROX-12345: backport fix", "developer", "release-4.8")
+
+	s.mockMergeWindow("4.8", "OPEN")
 	helpers.MockJiraTokenValid()
 	helpers.MockUnreleasedProjectVersions("4.9.0", "5.0.0")
 	s.mockListingReviews(prNumber, []helpers.ReviewData{})
@@ -232,6 +248,8 @@ func (s *ReleasePRCheckTestSuite) TestReleasePRCheck_MissingJiraKeyInTitle() {
 	prNumber := 129
 
 	helpers.MockGetPullRequest(org, repo, prNumber, "backport without jira key", "developer", "release-4.8")
+
+	s.mockMergeWindow("4.8", "OPEN")
 	helpers.MockJiraTokenValid()
 	helpers.MockUnreleasedProjectVersions("4.8.0")
 	s.mockListingReviews(prNumber, []helpers.ReviewData{})
@@ -254,6 +272,8 @@ func (s *ReleasePRCheckTestSuite) TestReleasePRCheck_WrongJiraResolution() {
 	prNumber := 130
 
 	helpers.MockGetPullRequest(org, repo, prNumber, "ROX-12345: backport fix", "developer", "release-4.8")
+
+	s.mockMergeWindow("4.8", "OPEN")
 	s.mockValidJiraFlow("ROX-12345", "In Progress", "", "4.8.0", "4.8.0")
 	s.mockListingReviews(prNumber, []helpers.ReviewData{})
 	helpers.MockPostCommentToPR(org, repo, prNumber)
@@ -275,6 +295,8 @@ func (s *ReleasePRCheckTestSuite) TestReleasePRCheck_MissingFixVersion() {
 	prNumber := 131
 
 	helpers.MockGetPullRequest(org, repo, prNumber, "ROX-12345: backport fix", "developer", "release-4.8")
+
+	s.mockMergeWindow("4.8", "OPEN")
 	helpers.MockJiraTokenValid()
 	helpers.MockUnreleasedProjectVersions("4.8.1", "4.8.2")
 	helpers.MockJiraIssue("ROX-12345", "Release Pending", "", "4.8.0")
@@ -298,6 +320,8 @@ func (s *ReleasePRCheckTestSuite) TestReleasePRCheck_JiraIssueNotFound() {
 	prNumber := 132
 
 	helpers.MockGetPullRequest(org, repo, prNumber, "ROX-99999: backport fix", "developer", "release-4.8")
+
+	s.mockMergeWindow("4.8", "OPEN")
 	helpers.MockJiraTokenValid()
 	helpers.MockUnreleasedProjectVersions("4.8.0")
 	helpers.MockJiraIssueNotFound("ROX-99999")
@@ -321,6 +345,8 @@ func (s *ReleasePRCheckTestSuite) TestReleasePRCheck_JiraIssueServerError() {
 	prNumber := 144
 
 	helpers.MockGetPullRequest(org, repo, prNumber, "ROX-12345: backport fix", "developer", "release-4.8")
+
+	s.mockMergeWindow("4.8", "OPEN")
 	helpers.MockJiraTokenValid()
 	helpers.MockUnreleasedProjectVersions("4.8.0")
 	helpers.MockJiraIssueServerError("ROX-12345")
@@ -342,6 +368,8 @@ func (s *ReleasePRCheckTestSuite) TestReleasePRCheck_MultipleJiraKeys_Success() 
 	title := "ROX-111, ROX-222: backport fixes"
 
 	helpers.MockGetPullRequest(org, repo, prNumber, title, "developer", "release-4.8")
+
+	s.mockMergeWindow("4.8", "OPEN")
 	helpers.MockJiraTokenValid()
 	helpers.MockUnreleasedProjectVersions("4.8.0")
 	helpers.MockJiraIssue("ROX-111", "Release Pending", "", "4.8.0")
@@ -366,6 +394,8 @@ func (s *ReleasePRCheckTestSuite) TestReleasePRCheck_MixedValidResolutions() {
 	title := "ROX-111, ROX-222: backport fixes"
 
 	helpers.MockGetPullRequest(org, repo, prNumber, title, "developer", "release-4.8")
+
+	s.mockMergeWindow("4.8", "OPEN")
 	helpers.MockJiraTokenValid()
 	helpers.MockUnreleasedProjectVersions("4.8.0")
 	helpers.MockJiraIssue("ROX-111", "Release Pending", "", "4.8.0")
@@ -389,6 +419,8 @@ func (s *ReleasePRCheckTestSuite) TestReleasePRCheck_JiraTokenInvalid() {
 	prNumber := 134
 
 	helpers.MockGetPullRequest(org, repo, prNumber, "ROX-12345: backport fix", "developer", "release-4.8")
+
+	s.mockMergeWindow("4.8", "OPEN")
 	helpers.MockJiraTokenInvalid()
 
 	testClient, err := helpers.SetupTestClient()
@@ -408,6 +440,8 @@ func (s *ReleasePRCheckTestSuite) TestReleasePRCheck_DoneResolution() {
 	title := "ROX-12345: backport fix"
 
 	helpers.MockGetPullRequest(org, repo, prNumber, title, "developer", "release-4.8")
+
+	s.mockMergeWindow("4.8", "OPEN")
 	s.mockValidJiraFlow("ROX-12345", "Closed", "Done", "4.8.1", "4.8.1")
 	s.mockListingReviews(prNumber, []helpers.ReviewData{})
 	helpers.MockPostCommentToPR(org, repo, prNumber)
@@ -429,6 +463,8 @@ func (s *ReleasePRCheckTestSuite) TestReleasePRCheck_MultipleJiraKeys_PartialFai
 	title := "ROX-111, ROX-222, ROX-333: backport fixes"
 
 	helpers.MockGetPullRequest(org, repo, prNumber, title, "developer", "release-4.8")
+
+	s.mockMergeWindow("4.8", "OPEN")
 	helpers.MockJiraTokenValid()
 	helpers.MockUnreleasedProjectVersions("4.8.0")
 	helpers.MockJiraIssue("ROX-111", "Release Pending", "", "4.8.0")
@@ -456,6 +492,8 @@ func (s *ReleasePRCheckTestSuite) TestReleasePRCheck_UpdateExistingReview() {
 	title := "ROX-12345: backport fix"
 
 	helpers.MockGetPullRequest(org, repo, prNumber, title, "developer", "release-4.8")
+
+	s.mockMergeWindow("4.8", "OPEN")
 	s.mockValidJiraFlow("ROX-12345", "Release Pending", "", "4.8.1", "4.8.2", "4.8.1", "4.9.0")
 	s.mockListingReviews(prNumber, []helpers.ReviewData{
 		{ID: 1, User: "test-user", State: "COMMENTED", Review: "<!-- relacs:check-release-pr --> previous review"},
@@ -499,6 +537,8 @@ func (s *ReleasePRCheckTestSuite) TestReleasePRCheck_DraftPR_BatchMode() {
 	helpers.MockListOpenReleasePRs(org, repo, []int{draftPR, validPR}, "release-4.8")
 	helpers.MockGetDraftPullRequest(org, repo, draftPR, "ROX-11111: draft fix", "developer", "release-4.8")
 	helpers.MockGetPullRequest(org, repo, validPR, "ROX-22222: backport fix", "developer", "release-4.8")
+
+	s.mockMergeWindow("4.8", "OPEN")
 	s.mockValidJiraFlow("ROX-22222", "Release Pending", "", "4.8.1", "4.8.1")
 	s.mockListingReviews(validPR, []helpers.ReviewData{})
 	helpers.MockPostCommentToPR(org, repo, validPR)
@@ -568,6 +608,8 @@ func (s *ReleasePRCheckTestSuite) TestMultiplePRs_Success() {
 	helpers.MockListOpenReleasePRs(org, repo, prNumbers, "release-4.8")
 	for _, pullRequest := range pullRequests {
 		helpers.MockGetPullRequest(org, repo, pullRequest.Number, pullRequest.Title, pullRequest.Author, pullRequest.BaseBranch)
+
+		s.mockMergeWindow("4.8", "OPEN")
 		s.mockListingReviews(pullRequest.Number, []helpers.ReviewData{})
 		helpers.MockPostCommentToPR(org, repo, pullRequest.Number)
 	}
@@ -586,5 +628,163 @@ func (s *ReleasePRCheckTestSuite) TestMultiplePRs_Success() {
 		s.verifyOutput(output[i], org, repo, pullRequest.Number, true, true)
 	}
 
+	s.True(gock.IsDone())
+}
+
+func (s *ReleasePRCheckTestSuite) TestReleasePRCheck_MergeWindowClosed() {
+	prNumber := 150
+
+	helpers.MockGetPullRequest(org, repo, prNumber, "ROX-12345: backport fix", "developer", "release-4.8")
+
+	s.mockMergeWindow("4.8", "CLOSED")
+	s.mockValidJiraFlow("ROX-12345", "Release Pending", "", "4.8.1", "4.8.1")
+	s.mockListingReviews(prNumber, []helpers.ReviewData{})
+	helpers.MockPostCommentToPR(org, repo, prNumber)
+
+	testClient, err := helpers.SetupTestClient()
+	s.Require().NoError(err)
+	cmd := s.createCommand(prNumber)
+
+	output, err := github.RunReleasePRCheck(cmd, testClient)
+
+	s.Error(err)
+	s.ErrorContains(err, "one or more release branch PRs do not satisfy the criteria")
+	s.Len(output, 1)
+	s.verifyOutput(output[0], org, repo, prNumber, false, true, "merge window is CLOSED (expected OPEN)")
+	s.True(gock.IsDone())
+}
+
+func (s *ReleasePRCheckTestSuite) TestReleasePRCheck_MergeWindowUnknown() {
+	prNumber := 151
+
+	helpers.MockGetPullRequest(org, repo, prNumber, "ROX-12345: backport fix", "developer", "release-4.8")
+
+	helpers.MockMergeWindowFileNotFound(org, repo, "4.8")
+	s.mockValidJiraFlow("ROX-12345", "Release Pending", "", "4.8.1", "4.8.1")
+	s.mockListingReviews(prNumber, []helpers.ReviewData{})
+	helpers.MockPostCommentToPR(org, repo, prNumber)
+
+	testClient, err := helpers.SetupTestClient()
+	s.Require().NoError(err)
+	cmd := s.createCommand(prNumber)
+
+	output, err := github.RunReleasePRCheck(cmd, testClient)
+
+	s.Error(err)
+	s.ErrorContains(err, "one or more release branch PRs do not satisfy the criteria")
+	s.Len(output, 1)
+	s.verifyOutput(output[0], org, repo, prNumber, false, true, "merge window is UNKNOWN (expected OPEN)")
+	s.True(gock.IsDone())
+}
+
+func (s *ReleasePRCheckTestSuite) TestReleasePRCheck_BotAuthor_Konflux_MergeWindowClosed() {
+	prNumber := 152
+
+	helpers.MockGetPullRequest(org, repo, prNumber, "Automated update", "red-hat-konflux[bot]", "release-4.8")
+
+	s.mockMergeWindow("4.8", "CLOSED")
+	s.mockListingReviews(prNumber, []helpers.ReviewData{})
+	helpers.MockPostCommentToPR(org, repo, prNumber)
+
+	testClient, err := helpers.SetupTestClient()
+	s.Require().NoError(err)
+	cmd := s.createCommand(prNumber)
+
+	output, err := github.RunReleasePRCheck(cmd, testClient)
+
+	s.Error(err)
+	s.ErrorContains(err, "one or more release branch PRs do not satisfy the criteria")
+	s.Len(output, 1)
+	s.verifyOutput(output[0], org, repo, prNumber, false, true, "merge window is CLOSED (expected OPEN)")
+	s.True(gock.IsDone())
+}
+
+func (s *ReleasePRCheckTestSuite) TestReleasePRCheck_BotAuthor_RhacsBot_ChorePrefix_MergeWindowClosed() {
+	prNumber := 153
+
+	helpers.MockGetPullRequest(org, repo, prNumber, "chore(deps): update dependencies", "rhacs-bot", "release-4.8")
+
+	s.mockMergeWindow("4.8", "CLOSED")
+	s.mockListingReviews(prNumber, []helpers.ReviewData{})
+	helpers.MockPostCommentToPR(org, repo, prNumber)
+
+	testClient, err := helpers.SetupTestClient()
+	s.Require().NoError(err)
+	cmd := s.createCommand(prNumber)
+
+	output, err := github.RunReleasePRCheck(cmd, testClient)
+
+	s.Error(err)
+	s.ErrorContains(err, "one or more release branch PRs do not satisfy the criteria")
+	s.Len(output, 1)
+	s.verifyOutput(output[0], org, repo, prNumber, false, true, "merge window is CLOSED (expected OPEN)")
+	s.True(gock.IsDone())
+}
+
+func (s *ReleasePRCheckTestSuite) TestReleasePRCheck_MergeWindowClosedWithJiraErrors() {
+	prNumber := 154
+
+	helpers.MockGetPullRequest(org, repo, prNumber, "ROX-12345: backport fix", "developer", "release-4.8")
+
+	s.mockMergeWindow("4.8", "CLOSED")
+	s.mockValidJiraFlow("ROX-12345", "In Progress", "", "4.8.0", "4.8.0")
+	s.mockListingReviews(prNumber, []helpers.ReviewData{})
+	helpers.MockPostCommentToPR(org, repo, prNumber)
+
+	testClient, err := helpers.SetupTestClient()
+	s.Require().NoError(err)
+	cmd := s.createCommand(prNumber)
+
+	output, err := github.RunReleasePRCheck(cmd, testClient)
+
+	s.Error(err)
+	s.ErrorContains(err, "one or more release branch PRs do not satisfy the criteria")
+	s.Len(output, 1)
+	// Should report both the merge window error and the Jira status error
+	s.verifyOutput(output[0], org, repo, prNumber, false, true,
+		"merge window is CLOSED (expected OPEN)",
+		"should have status 'Release Pending' or status 'Closed' with resolution 'Done'")
+	s.True(gock.IsDone())
+}
+
+func (s *ReleasePRCheckTestSuite) TestReleasePRCheck_MergeWindowServerError() {
+	prNumber := 155
+
+	helpers.MockGetPullRequest(org, repo, prNumber, "ROX-12345: backport fix", "developer", "release-4.8")
+
+	helpers.MockMergeWindowFileServerError(org, repo, "4.8")
+
+	testClient, err := helpers.SetupTestClient()
+	s.Require().NoError(err)
+	cmd := s.createCommand(prNumber)
+
+	output, err := github.RunReleasePRCheck(cmd, testClient)
+
+	s.Error(err)
+	s.ErrorContains(err, "failed to get merge window status")
+	s.Nil(output)
+	s.True(gock.IsDone())
+}
+
+func (s *ReleasePRCheckTestSuite) TestReleasePRCheck_MergeWindowInvalidContent() {
+	prNumber := 156
+
+	helpers.MockGetPullRequest(org, repo, prNumber, "ROX-12345: backport fix", "developer", "release-4.8")
+
+	helpers.MockMergeWindowFile(org, repo, "4.8", "GARBAGE")
+	s.mockValidJiraFlow("ROX-12345", "Release Pending", "", "4.8.1", "4.8.1")
+	s.mockListingReviews(prNumber, []helpers.ReviewData{})
+	helpers.MockPostCommentToPR(org, repo, prNumber)
+
+	testClient, err := helpers.SetupTestClient()
+	s.Require().NoError(err)
+	cmd := s.createCommand(prNumber)
+
+	output, err := github.RunReleasePRCheck(cmd, testClient)
+
+	s.Error(err)
+	s.ErrorContains(err, "one or more release branch PRs do not satisfy the criteria")
+	s.Len(output, 1)
+	s.verifyOutput(output[0], org, repo, prNumber, false, true, "not a valid status")
 	s.True(gock.IsDone())
 }

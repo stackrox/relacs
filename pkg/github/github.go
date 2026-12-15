@@ -2,13 +2,18 @@ package github
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/google/go-github/v79/github"
 	"github.com/stackrox/relacs/pkg/client"
+	"github.com/stackrox/relacs/pkg/client/konflux"
+	"github.com/stackrox/relacs/pkg/config"
 	"github.com/stackrox/relacs/pkg/utils"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
@@ -433,4 +438,46 @@ func UpdateReview(ctx context.Context, c *client.Client, org, repo string, prNum
 		return fmt.Errorf("failed to update review: %w", err)
 	}
 	return nil
+}
+
+// ErrInvalidMergeWindowFile indicates that the MERGE_WINDOW file exists but
+// has unusable content. It marks a repository problem rather than an
+// environmental failure, so callers report it as a validation error.
+var ErrInvalidMergeWindowFile = errors.New("invalid MERGE_WINDOW file")
+
+// GetMergeWindowStatus reads the MERGE_WINDOW file from the release branch of
+// the given product stream. A missing file or release branch yields UNKNOWN
+// instead of an error, so that callers fail closed on an undeterminable merge
+// window. All other failures to fetch the file are returned as errors.
+func GetMergeWindowStatus(ctx context.Context, c *client.Client, org, repo string, productStream konflux.ProductStream) (string, error) {
+	ghClient, err := c.GetGitHub()
+	if err != nil {
+		return "", err
+	}
+	content, _, _, err := ghClient.Repositories.GetContents(ctx, org, repo, config.MergeWindowFilePath, &github.RepositoryContentGetOptions{
+		Ref: constructReleaseBranchName(productStream),
+	})
+	if err != nil {
+		var ghErr *github.ErrorResponse
+		if errors.As(err, &ghErr) && ghErr.Response != nil && ghErr.Response.StatusCode == http.StatusNotFound {
+			return "UNKNOWN", nil
+		}
+		return "", fmt.Errorf("failed to get %s: %w", config.MergeWindowFilePath, err)
+	}
+	if content == nil {
+		return "", fmt.Errorf("%w: %s is not a file", ErrInvalidMergeWindowFile, config.MergeWindowFilePath)
+	}
+	contentBytes, err := content.GetContent()
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", ErrInvalidMergeWindowFile, err)
+	}
+	contentStr := strings.TrimSpace(string(contentBytes))
+	if !slices.Contains(config.MergeWindowAllowedStatuses, contentStr) {
+		return "", fmt.Errorf("%w: content of %s is not a valid status: %s", ErrInvalidMergeWindowFile, config.MergeWindowFilePath, contentStr)
+	}
+	return contentStr, nil
+}
+
+func constructReleaseBranchName(productStream konflux.ProductStream) string {
+	return fmt.Sprintf("release-%d.%d", productStream.Major, productStream.Minor)
 }
