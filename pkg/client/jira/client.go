@@ -274,7 +274,7 @@ func (c *Client) searchIssues(jql string) ([]Issue, error) {
 		// Build query parameters
 		params := url.Values{}
 		params.Add("jql", jql)
-		params.Add("fields", fmt.Sprintf("issuetype,%s,%s,%s", config.JiraCVEIDField, config.JiraComponentNameField, config.JiraSeverityField))
+		params.Add("fields", fmt.Sprintf("summary,issuetype,%s,%s,%s", config.JiraCVEIDField, config.JiraComponentNameField, config.JiraSeverityField))
 		params.Add("maxResults", fmt.Sprintf("%d", config.JiraPageSize))
 		if nextPageToken != "" {
 			params.Add("nextPageToken", nextPageToken)

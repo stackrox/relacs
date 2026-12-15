@@ -66,11 +66,31 @@ func (s *PreviewReleaseIssuesTestSuite) TestRunPreviewReleaseIssues_Text() {
 	preview, ok := output.(konflux.PreviewReleaseIssuesOutput)
 	s.Require().True(ok)
 	s.Equal(previewTestTag, preview.Tag)
+	s.Empty(preview.Query)
+	s.Empty(preview.SearchURL)
 	s.Require().Len(preview.Issues, 2)
 	s.Equal("ROX-123", preview.Issues[0].Key)
+	s.Equal("Summary of ROX-123", preview.Issues[0].Summary)
 	s.Equal("https://redhat.atlassian.net/browse/ROX-123", preview.Issues[0].URL)
 	s.Equal("ROX-456", preview.Issues[1].Key)
 	s.True(gock.IsDone())
+}
+
+func (s *PreviewReleaseIssuesTestSuite) TestPreviewReleaseIssuesOutput_StringCropsSummary() {
+	preview := konflux.PreviewReleaseIssuesOutput{
+		Tag: previewTestTag,
+		Issues: []konflux.PreviewIssue{
+			{Key: "ROX-1", Summary: strings.Repeat("ä", 150), URL: "https://redhat.atlassian.net/browse/ROX-1"},
+			{Key: "ROX-2", Summary: "short summary", URL: "https://redhat.atlassian.net/browse/ROX-2"},
+		},
+	}
+
+	rendered := preview.String()
+
+	s.Contains(rendered, strings.Repeat("ä", 97)+"...")
+	s.NotContains(rendered, strings.Repeat("ä", 98))
+	s.Contains(rendered, "short summary")
+	s.Contains(rendered, "https://redhat.atlassian.net/browse/ROX-2")
 }
 
 func (s *PreviewReleaseIssuesTestSuite) TestRunPreviewReleaseIssues_Query() {

@@ -9,6 +9,7 @@ type Issue struct {
 // Fields represents Jira issue fields
 type Fields struct {
 	IssueType     IssueType      `json:"issuetype"`
+	Summary       string         `json:"summary"`
 	CVEId         string         `json:"customfield_10667"` // "CVE ID" field (config.JiraCVEIDField)
 	ComponentName string         `json:"customfield_10669"` // "Downstream Component Name" field (config.JiraComponentNameField)
 	Severity      SeverityOption `json:"customfield_10840"` // "Severity" field (config.JiraSeverityField)

@@ -70,7 +70,10 @@ func MockJiraSearchIssues(jql string, pages ...[]string) {
 		keys := pages[i]
 		issues := make([]map[string]interface{}, len(keys))
 		for j, key := range keys {
-			issues[j] = map[string]interface{}{"key": key}
+			issues[j] = map[string]interface{}{
+				"key":    key,
+				"fields": map[string]interface{}{"summary": "Summary of " + key},
+			}
 		}
 		body := map[string]interface{}{
 			"issues": issues,
