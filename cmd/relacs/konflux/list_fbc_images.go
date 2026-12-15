@@ -29,10 +29,14 @@ func renderFBCImagesTable(images []konflux.FBCImage) string {
 	}
 
 	var buf bytes.Buffer
-	table := tablewriter.NewTable(&buf, tablewriter.WithHeader([]string{"Component", "Status", "Tag", "Digest"}))
+	table := tablewriter.NewTable(&buf, tablewriter.WithHeader([]string{"Component", "Status", "Image"}))
 
 	for _, image := range images {
-		row := []string{image.Component, image.Status, image.Tag, image.Digest}
+		imageRef := ""
+		if image.ImageURL != "" {
+			imageRef = image.ImageURL + "@" + image.Digest
+		}
+		row := []string{image.Component, image.Status, imageRef}
 		//nolint:errcheck
 		table.Append(row)
 	}

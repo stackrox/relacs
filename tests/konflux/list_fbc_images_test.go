@@ -39,17 +39,17 @@ func (s *ListFBCImagesTestSuite) TestListFBCImages() {
 	s.Equal("operator-index-ocp-v4-16", images[0].Component)
 	s.Equal("operator-index-ocp-v4-16-on-push-newer", images[0].PipelineRun)
 	s.Equal("succeeded", images[0].Status)
-	s.Equal("v4.16.4-fast", images[0].Tag)
+	s.Equal("quay.io/rhacs-eng/stackrox-operator-index:v4.16.4-fast", images[0].ImageURL)
 	s.Equal("sha256:newest", images[0].Digest)
 
 	s.Equal("operator-index-ocp-v4-18", images[1].Component)
 	s.Equal("failed", images[1].Status)
-	s.Empty(images[1].Tag)
+	s.Empty(images[1].ImageURL)
 	s.Empty(images[1].Digest)
 
 	s.Equal("operator-index-ocp-v4-19", images[2].Component)
 	s.Equal("in-progress", images[2].Status)
-	s.Empty(images[2].Tag)
+	s.Empty(images[2].ImageURL)
 	s.True(gock.IsDone())
 }
 
@@ -91,7 +91,7 @@ func (s *ListFBCImagesTestSuite) TestRunListFBCImages() {
 	s.Equal(fbcTestSHA, fbcOutput.Commit)
 	s.Require().Len(fbcOutput.Images, 3)
 	s.Contains(fbcOutput.String(), "operator-index-ocp-v4-16")
-	s.Contains(fbcOutput.String(), "v4.16.4-fast")
+	s.Contains(fbcOutput.String(), "quay.io/rhacs-eng/stackrox-operator-index:v4.16.4-fast@sha256:newest")
 	s.True(gock.IsDone())
 }
 

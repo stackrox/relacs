@@ -17,7 +17,7 @@ type FBCImage struct {
 	Component   string `json:"component" yaml:"component"`
 	PipelineRun string `json:"pipelineRun" yaml:"pipelineRun"`
 	Status      string `json:"status" yaml:"status"`
-	Tag         string `json:"tag,omitempty" yaml:"tag,omitempty"`
+	ImageURL    string `json:"imageUrl,omitempty" yaml:"imageUrl,omitempty"`
 	Digest      string `json:"digest,omitempty" yaml:"digest,omitempty"`
 }
 
@@ -67,11 +67,11 @@ func ListFBCImages(ctx context.Context, c *client.Client, commit string) ([]FBCI
 			Status:      pipelineRunState(plr),
 		}
 		if image.Status == "succeeded" {
-			tag, digest, err := imageResults(plr)
+			imageURL, digest, err := imageResults(plr)
 			if err != nil {
 				return nil, fmt.Errorf("component %s: %w", component, err)
 			}
-			image.Tag = tag
+			image.ImageURL = imageURL
 			image.Digest = digest
 		}
 		images = append(images, image)
@@ -93,15 +93,14 @@ func pipelineRunState(plr kflx.PipelineRun) string {
 	return "in-progress"
 }
 
-func imageResults(plr kflx.PipelineRun) (tag, digest string, err error) {
+func imageResults(plr kflx.PipelineRun) (imageURL, digest string, err error) {
 	for _, result := range plr.Status.Results {
 		switch result.Name {
 		case "IMAGE_URL":
-			url, err := result.StringValue()
+			imageURL, err = result.StringValue()
 			if err != nil {
 				return "", "", err
 			}
-			tag = url[strings.LastIndex(url, ":")+1:]
 		case "IMAGE_DIGEST":
 			digest, err = result.StringValue()
 			if err != nil {
@@ -109,8 +108,8 @@ func imageResults(plr kflx.PipelineRun) (tag, digest string, err error) {
 			}
 		}
 	}
-	if tag == "" || digest == "" {
+	if imageURL == "" || digest == "" {
 		return "", "", fmt.Errorf("IMAGE_URL or IMAGE_DIGEST result not found in pipeline run %s", plr.Metadata.Name)
 	}
-	return tag, digest, nil
+	return imageURL, digest, nil
 }
