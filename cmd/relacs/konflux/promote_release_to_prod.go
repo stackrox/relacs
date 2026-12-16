@@ -25,6 +25,7 @@ func init() {
 
 	// Default to YAML output for this command since it generates a Kubernetes CR
 	promoteReleaseToProdCmd.Flags().StringP("output", "o", "yaml", "Output format (text|json|yaml)")
+	promoteReleaseToProdCmd.Flags().String("output-file", "", "Write the generated Release CR to this file instead of printing it (optional)")
 
 	//nolint:errcheck
 	promoteReleaseToProdCmd.MarkFlagRequired("name")
@@ -36,6 +37,7 @@ func runPromoteReleaseToProd(cmd *cobra.Command, args []string, c *client.Client
 	applicationPrefix, _ := cmd.Flags().GetString("application-prefix")
 	org, _ := cmd.Flags().GetString("org")
 	repo, _ := cmd.Flags().GetString("repo")
+	outputFile, _ := cmd.Flags().GetString("output-file")
 
 	stageRelease, err := konflux.GetRelease(ctx, c, name)
 	if err != nil {
@@ -68,5 +70,8 @@ func runPromoteReleaseToProd(cmd *cobra.Command, args []string, c *client.Client
 		return nil, fmt.Errorf("failed to promote stagerelease to prod: %w", err)
 	}
 
+	if outputFile != "" {
+		return common.FileOutput{Path: outputFile, Docs: common.MultiDocYAML{prodRelease}}, nil
+	}
 	return prodRelease, nil
 }

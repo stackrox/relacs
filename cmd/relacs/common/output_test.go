@@ -1,6 +1,8 @@
 package common
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -55,4 +57,32 @@ func TestSortRows(t *testing.T) {
 			t.Errorf("got error %v, want %q", err, want)
 		}
 	})
+}
+
+func TestWriteMultiDocYAML(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "releases.yaml")
+	docs := MultiDocYAML{
+		map[string]string{"name": "release-1"},
+		map[string]string{"name": "release-2"},
+	}
+
+	if err := WriteMultiDocYAML(path, docs); err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+
+	content, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("failed to read output file: %v", err)
+	}
+	want := "name: release-1\n---\nname: release-2\n"
+	if string(content) != want {
+		t.Errorf("got:\n%s\nwant:\n%s", string(content), want)
+	}
+}
+
+func TestWriteMultiDocYAMLCreateError(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "nonexistent-dir", "releases.yaml")
+	if err := WriteMultiDocYAML(path, MultiDocYAML{}); err == nil {
+		t.Error("expected an error when the file cannot be created")
+	}
 }

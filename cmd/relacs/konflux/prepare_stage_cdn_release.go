@@ -26,6 +26,7 @@ func init() {
 	prepareStageCdnReleaseCmd.Flags().String("arch", "", fmt.Sprintf("Target architecture (optional, one of: %s); omit to generate for all architectures", strings.Join(config.GetCDNArchitectures(), ", ")))
 	prepareStageCdnReleaseCmd.Flags().Int("attempt", 1, "Attempt number (optional, use with --arch to re-run a specific architecture)")
 	prepareStageCdnReleaseCmd.Flags().StringP("output", "o", "yaml", "Output format (text|json|yaml)")
+	prepareStageCdnReleaseCmd.Flags().String("output-file", "", "Write the generated Release CRs to this file instead of printing them (optional)")
 
 	//nolint:errcheck
 	prepareStageCdnReleaseCmd.MarkFlagRequired("tag")
@@ -39,6 +40,7 @@ func runPrepareStageCdnRelease(cmd *cobra.Command, args []string, c *client.Clie
 	tag, _ := cmd.Flags().GetString("tag")
 	arch, _ := cmd.Flags().GetString("arch")
 	attempt, _ := cmd.Flags().GetInt("attempt")
+	outputFile, _ := cmd.Flags().GetString("output-file")
 
 	arches := config.GetCDNArchitectures()
 	if arch != "" {
@@ -65,6 +67,10 @@ func runPrepareStageCdnRelease(cmd *cobra.Command, args []string, c *client.Clie
 			return nil, fmt.Errorf("failed to render CDN release for arch %s: %w", a, err)
 		}
 		docs = append(docs, release)
+	}
+
+	if outputFile != "" {
+		return common.FileOutput{Path: outputFile, Docs: docs}, nil
 	}
 	return docs, nil
 }
