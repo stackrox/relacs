@@ -9,6 +9,7 @@ import (
 
 	"github.com/h2non/gock"
 	"github.com/spf13/cobra"
+	"github.com/stackrox/relacs/cmd/relacs/common"
 	"github.com/stackrox/relacs/cmd/relacs/konflux"
 	jiraclient "github.com/stackrox/relacs/pkg/client/jira"
 	"github.com/stackrox/relacs/pkg/config"
@@ -101,7 +102,7 @@ func (s *PreviewReleaseIssuesTestSuite) TestRunPreviewReleaseIssues_Query() {
 	output, err := konflux.RunPreviewReleaseIssues(cmd, []string{}, testClient)
 
 	s.NoError(err)
-	s.Equal(jiraclient.BuildReleaseDataJQL(previewTestTag), output)
+	s.Equal(common.RawOutput(jiraclient.BuildReleaseDataJQL(previewTestTag)), output)
 	// The query mode must not query Jira at all.
 	s.True(gock.IsDone())
 }

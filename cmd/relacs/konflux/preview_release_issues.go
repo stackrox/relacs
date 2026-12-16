@@ -78,6 +78,7 @@ Output modes:
 
 func init() {
 	previewReleaseIssuesCmd.Flags().String("tag", "", "Fix version (required)")
+	previewReleaseIssuesCmd.Flags().StringP("output", "o", "text", "Output format (browser|json|query|text|yaml)")
 
 	//nolint:errcheck
 	previewReleaseIssuesCmd.MarkFlagRequired("tag")
@@ -97,12 +98,12 @@ func RunPreviewReleaseIssues(cmd *cobra.Command, args []string, c *client.Client
 
 	switch outputFormat {
 	case "query":
-		return jiraclient.BuildReleaseDataJQL(tag), nil
+		return common.RawOutput(jiraclient.BuildReleaseDataJQL(tag)), nil
 	case "browser":
 		if err := openBrowser(jiraclient.ReleaseDataSearchURL(tag)); err != nil {
 			return nil, fmt.Errorf("failed to open browser: %w", err)
 		}
-		return nil, nil
+		return common.NoOutput{}, nil
 	case "text", "json", "yaml":
 	default:
 		return nil, fmt.Errorf("unsupported output format: %s", outputFormat)
