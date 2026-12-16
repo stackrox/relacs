@@ -14,14 +14,22 @@ import (
 type ConformaViolationsOutput struct {
 	Organization   string                    `json:"organization" yaml:"organization"`
 	Repository     string                    `json:"repository" yaml:"repository"`
-	Tag            string                    `json:"tag" yaml:"tag"`
+	Tag            string                    `json:"tag,omitempty" yaml:"tag,omitempty"`
+	Commit         string                    `json:"commit,omitempty" yaml:"commit,omitempty"`
 	Violations     konflux.Violations        `json:"violations" yaml:"violations"`
 	SkippedRuns    []konflux.ConformaRunInfo `json:"skippedRuns" yaml:"skippedRuns"`
 	InProgressRuns []konflux.ConformaRunInfo `json:"inProgressRuns" yaml:"inProgressRuns"`
 }
 
+func (c ConformaViolationsOutput) ref() string {
+	if c.Tag != "" {
+		return c.Tag
+	}
+	return c.Commit
+}
+
 func (c ConformaViolationsOutput) String() string {
-	output := fmt.Sprintf("Input: %s/%s@%s\n", c.Organization, c.Repository, c.Tag)
+	output := fmt.Sprintf("Input: %s/%s@%s\n", c.Organization, c.Repository, c.ref())
 	output += fmt.Sprintln("Violations:")
 	if len(c.Violations.Violations) == 0 {
 		output += "  - No violations found\n"
@@ -48,25 +56,27 @@ func (c ConformaViolationsOutput) String() string {
 
 var listConformaViolationsCmd = &cobra.Command{
 	Use:   "list-conforma-violations",
-	Short: "List the Conforma violations for a given Git tag, supports all Conforma scenarios",
-	Long: `Retrieve the Conforma violations reported by the conforma pipeline runs for a given Git tag.
+	Short: "List the Conforma violations for a given Git tag or commit, supports all Conforma scenarios",
+	Long: `Retrieve the Conforma violations reported by the conforma pipeline runs for a given Git tag or commit.
 
 By default (scenario acs-conforma-dev), only Conforma runs triggered
-directly on the tag's commit (via pipelines-as-code) are considered.
-With --scenario acs-conforma-prod-like (only supported for the
-stackrox repository), the violations of the Conforma runs attached
-to the tag's custom snapshot are listed instead.`,
+directly on the commit (via pipelines-as-code) are considered: with a
+tag only the runs for that tag, with a commit only runs that didn't
+run for a tag. With --scenario acs-conforma-prod-like (only supported
+for the stackrox repository), the violations of the Conforma runs
+attached to the custom snapshot are listed instead.`,
 	RunE: common.RunCommand(runListConformaViolations),
 }
 
 func init() {
 	listConformaViolationsCmd.Flags().String("org", config.GitHubOrganization, "GitHub organization (optional)")
 	listConformaViolationsCmd.Flags().String("repo", config.MainGitHubRepository, "GitHub repository (optional)")
-	listConformaViolationsCmd.Flags().String("tag", "", "Git tag (required)")
+	listConformaViolationsCmd.Flags().String("tag", "", "Git tag")
+	listConformaViolationsCmd.Flags().String("commit", "", "Full-length commit SHA")
 	listConformaViolationsCmd.Flags().String("scenario", konflux.ConformaScenarioDev, "Conforma scenario: "+konflux.ConformaScenarioDev+" or "+konflux.ConformaScenarioProdLike+" (the latter is only supported for the stackrox repository)")
 
-	//nolint:errcheck
-	listConformaViolationsCmd.MarkFlagRequired("tag")
+	listConformaViolationsCmd.MarkFlagsOneRequired("commit", "tag")
+	listConformaViolationsCmd.MarkFlagsMutuallyExclusive("commit", "tag")
 }
 
 func runListConformaViolations(cmd *cobra.Command, args []string, c *client.Client) (any, error) {
@@ -75,9 +85,16 @@ func runListConformaViolations(cmd *cobra.Command, args []string, c *client.Clie
 	org, _ := cmd.Flags().GetString("org")
 	repo, _ := cmd.Flags().GetString("repo")
 	tag, _ := cmd.Flags().GetString("tag")
+	commit, _ := cmd.Flags().GetString("commit")
 	scenario, _ := cmd.Flags().GetString("scenario")
 
-	result, err := konflux.ListConformaViolations(ctx, c, org, repo, tag, scenario)
+	result, err := konflux.ListConformaViolations(ctx, c, konflux.ConformaViolationsOptions{
+		Org:      org,
+		Repo:     repo,
+		Tag:      tag,
+		Commit:   commit,
+		Scenario: scenario,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to list conforma violations: %w", err)
 	}
@@ -86,6 +103,7 @@ func runListConformaViolations(cmd *cobra.Command, args []string, c *client.Clie
 		Organization:   org,
 		Repository:     repo,
 		Tag:            tag,
+		Commit:         commit,
 		Violations:     result.Violations,
 		SkippedRuns:    result.SkippedRuns,
 		InProgressRuns: result.InProgressRuns,

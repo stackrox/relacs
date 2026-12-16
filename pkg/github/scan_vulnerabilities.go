@@ -54,15 +54,22 @@ type ImageScanEntry struct {
 	Vulnerabilities []ScanVulnerability `json:"vulnerabilities,omitempty" yaml:"vulnerabilities,omitempty"`
 }
 
-func ListScanVulnerabilities(ctx context.Context, c *client.Client, org, repo, tag string) ([]ImageScanEntry, error) {
-	commitInfo, err := GetCommitForTag(ctx, c, org, repo, tag)
+type ListScanVulnerabilitiesOptions struct {
+	Org    string
+	Repo   string
+	Tag    string
+	Commit string
+}
+
+func ListScanVulnerabilities(ctx context.Context, c *client.Client, opts ListScanVulnerabilitiesOptions) ([]ImageScanEntry, error) {
+	commitInfo, err := GetCommitForTagOrCommit(ctx, c, opts.Org, opts.Repo, opts.Tag, opts.Commit)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get commit for tag: %w", err)
+		return nil, fmt.Errorf("failed to resolve commit: %w", err)
 	}
 
 	// A workflow run is a single execution of the scan workflow.
 	// Each run contains multiple jobs — one per image scan.
-	runID, err := findScanWorkflowRun(ctx, c, org, repo, commitInfo.SHA)
+	runID, err := findScanWorkflowRun(ctx, c, opts.Org, opts.Repo, commitInfo.SHA)
 	if err != nil {
 		return nil, fmt.Errorf("failed to find scan workflow run: %w", err)
 	}
@@ -73,14 +80,14 @@ func ListScanVulnerabilities(ctx context.Context, c *client.Client, org, repo, t
 	}
 
 	// PerPage: 100 is the GitHub API max. Current scan workflows have ~30 jobs.
-	jobs, _, err := ghClient.Actions.ListWorkflowJobs(ctx, org, repo, runID, &gh.ListWorkflowJobsOptions{
+	jobs, _, err := ghClient.Actions.ListWorkflowJobs(ctx, opts.Org, opts.Repo, runID, &gh.ListWorkflowJobsOptions{
 		ListOptions: gh.ListOptions{PerPage: 100},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to list workflow jobs: %w", err)
 	}
 
-	artifactMap, err := buildArtifactMap(ctx, c, org, repo, runID)
+	artifactMap, err := buildArtifactMap(ctx, c, opts.Org, opts.Repo, runID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to build artifact map: %w", err)
 	}

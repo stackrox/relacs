@@ -41,7 +41,12 @@ func runPrepareStageRelease(cmd *cobra.Command, args []string, c *client.Client)
 	attempt, _ := cmd.Flags().GetInt("attempt")
 	outputFile, _ := cmd.Flags().GetString("output-file")
 
-	snapshot, err := konflux.GetCustomSnapshot(ctx, c, applicationPrefix, org, repo, tag)
+	snapshot, err := konflux.GetCustomSnapshot(ctx, c, konflux.GetCustomSnapshotOptions{
+		ApplicationPrefix: applicationPrefix,
+		Org:               org,
+		Repo:              repo,
+		Tag:               tag,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to get custom snapshot: %w", err)
 	}

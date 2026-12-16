@@ -92,7 +92,12 @@ func PromoteCdnReleaseToProd(ctx context.Context, c *client.Client, stageRelease
 		return kflx.CdnRelease{}, fmt.Errorf("%s not found in stage release labels", ACSReleaseVersionLabel)
 	}
 
-	snapshot, err := GetCustomSnapshot(ctx, c, applicationPrefix, org, repo, tag)
+	snapshot, err := GetCustomSnapshot(ctx, c, GetCustomSnapshotOptions{
+		ApplicationPrefix: applicationPrefix,
+		Org:               org,
+		Repo:              repo,
+		Tag:               tag,
+	})
 	if err != nil {
 		return kflx.CdnRelease{}, fmt.Errorf("failed to get custom snapshot: %w", err)
 	}

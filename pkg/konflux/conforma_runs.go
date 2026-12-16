@@ -27,8 +27,17 @@ type ConformaRunEntry struct {
 	URL       string `json:"url" yaml:"url"`
 }
 
-func ListConformaRuns(ctx context.Context, c *client.Client, org, repo, tag, scenario string) ([]ConformaRunEntry, error) {
-	pipelineRuns, err := conformaPipelineRunsForScenario(ctx, c, org, repo, tag, scenario)
+type ConformaRunsOptions struct {
+	Org               string
+	Repo              string
+	Tag               string
+	Commit            string
+	Scenario          string
+	IncludeTaggedRuns bool
+}
+
+func ListConformaRuns(ctx context.Context, c *client.Client, opts ConformaRunsOptions) ([]ConformaRunEntry, error) {
+	pipelineRuns, err := conformaPipelineRunsForScenario(ctx, c, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -46,28 +55,34 @@ func ListConformaRuns(ctx context.Context, c *client.Client, org, repo, tag, sce
 }
 
 // conformaPipelineRunsForScenario returns the conforma pipeline runs for the
-// given tag and scenario. The dev scenario discovers runs triggered by
-// pipelines-as-code on the tag's commit; the prod-like scenario returns the
-// runs attached to the tag's custom snapshot and is only supported for the
-// main repository.
-func conformaPipelineRunsForScenario(ctx context.Context, c *client.Client, org, repo, tag, scenario string) ([]kflx.PipelineRun, error) {
-	switch scenario {
+// given tag or commit and scenario. The dev scenario discovers runs triggered
+// by pipelines-as-code on the commit; the prod-like scenario returns the runs
+// attached to the custom snapshot and is only supported for the main
+// repository.
+func conformaPipelineRunsForScenario(ctx context.Context, c *client.Client, opts ConformaRunsOptions) ([]kflx.PipelineRun, error) {
+	switch opts.Scenario {
 	case ConformaScenarioDev:
-		return getConformaPipelineRuns(ctx, c, org, repo, tag)
+		return getConformaPipelineRuns(ctx, c, opts)
 	case ConformaScenarioProdLike:
-		if repo != config.MainGitHubRepository {
+		if opts.Repo != config.MainGitHubRepository {
 			return nil, fmt.Errorf("the %s scenario is only supported for the %s repository", ConformaScenarioProdLike, config.MainGitHubRepository)
 		}
-		return getProdLikeConformaRuns(ctx, c, org, repo, tag)
+		return getProdLikeConformaRuns(ctx, c, opts)
 	default:
-		return nil, fmt.Errorf("unknown conforma scenario %q, must be %s or %s", scenario, ConformaScenarioDev, ConformaScenarioProdLike)
+		return nil, fmt.Errorf("unknown conforma scenario %q, must be %s or %s", opts.Scenario, ConformaScenarioDev, ConformaScenarioProdLike)
 	}
 }
 
 // getProdLikeConformaRuns returns the acs-conforma-prod-like pipeline runs
-// attached to the custom snapshot for the given tag.
-func getProdLikeConformaRuns(ctx context.Context, c *client.Client, org, repo, tag string) ([]kflx.PipelineRun, error) {
-	snapshot, err := GetCustomSnapshot(ctx, c, config.KonfluxApplicationPrefix, org, repo, tag)
+// attached to the custom snapshot for the given tag or commit.
+func getProdLikeConformaRuns(ctx context.Context, c *client.Client, opts ConformaRunsOptions) ([]kflx.PipelineRun, error) {
+	snapshot, err := GetCustomSnapshot(ctx, c, GetCustomSnapshotOptions{
+		ApplicationPrefix: config.KonfluxApplicationPrefix,
+		Org:               opts.Org,
+		Repo:              opts.Repo,
+		Tag:               opts.Tag,
+		Commit:            opts.Commit,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to get custom snapshot: %w", err)
 	}
@@ -89,16 +104,16 @@ func getProdLikeConformaRuns(ctx context.Context, c *client.Client, org, repo, t
 	return pipelineRuns, nil
 }
 
-func getConformaPipelineRuns(ctx context.Context, c *client.Client, org, repo, tag string) ([]kflx.PipelineRun, error) {
-	commitObj, err := github.GetCommitForTag(ctx, c, org, repo, tag)
+func getConformaPipelineRuns(ctx context.Context, c *client.Client, opts ConformaRunsOptions) ([]kflx.PipelineRun, error) {
+	commitInfo, err := github.GetCommitForTagOrCommit(ctx, c, opts.Org, opts.Repo, opts.Tag, opts.Commit)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get commit for tag: %w", err)
+		return nil, fmt.Errorf("failed to resolve commit: %w", err)
 	}
 
 	labels := []string{
-		"pac.test.appstudio.openshift.io/sha=" + commitObj.SHA,
-		"pac.test.appstudio.openshift.io/url-org=" + org,
-		"pac.test.appstudio.openshift.io/url-repository=" + repo,
+		"pac.test.appstudio.openshift.io/sha=" + commitInfo.SHA,
+		"pac.test.appstudio.openshift.io/url-org=" + opts.Org,
+		"pac.test.appstudio.openshift.io/url-repository=" + opts.Repo,
 		"pipelines.appstudio.openshift.io/type=test",
 		"build.appstudio.redhat.com/pipeline=enterprise-contract",
 	}
@@ -109,7 +124,14 @@ func getConformaPipelineRuns(ctx context.Context, c *client.Client, org, repo, t
 
 	var conformaRuns []kflx.PipelineRun
 	for _, plr := range pipelineRuns {
-		if plr.Metadata.Annotations["pac.test.appstudio.openshift.io/branch"] != "refs/tags/"+tag {
+		branch := plr.Metadata.Annotations["pac.test.appstudio.openshift.io/branch"]
+		// With a tag, only keep runs triggered by the tag; with a commit, only
+		// keep runs that didn't run for a tag, unless tagged runs are included.
+		if opts.Tag != "" {
+			if branch != "refs/tags/"+opts.Tag {
+				continue
+			}
+		} else if !opts.IncludeTaggedRuns && strings.HasPrefix(branch, "refs/tags/") {
 			continue
 		}
 		scenario := plr.Metadata.Labels["test.appstudio.openshift.io/scenario"]
