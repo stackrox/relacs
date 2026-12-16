@@ -1,6 +1,8 @@
 package konflux
 
 import (
+	"io"
+	"os"
 	"testing"
 
 	"github.com/h2non/gock"
@@ -165,11 +167,41 @@ func (s *ListFBCImagesTestSuite) TestListFBCImages_TiedNewestRuns() {
 	testClient, err := helpers.SetupTestClient()
 	s.Require().NoError(err)
 
-	images, err := relacskonflux.ListFBCImages(s.T().Context(), testClient, fbcTestSHA)
+	var images []relacskonflux.FBCImage
+	stderr := captureStderr(s.T(), func() {
+		images, err = relacskonflux.ListFBCImages(s.T().Context(), testClient, fbcTestSHA)
+	})
 
 	s.NoError(err)
 	s.Require().Len(images, 1)
 	s.Equal("operator-index-ocp-v4-16-on-push-zzz", images[0].PipelineRun)
 	s.Equal("sha256:zzz", images[0].Digest)
+	s.Contains(stderr, "WARNING")
+	s.Contains(stderr, "operator-index-ocp-v4-16")
+	s.Contains(stderr, "operator-index-ocp-v4-16-on-push-zzz")
 	s.True(gock.IsDone())
+}
+
+// captureStderr runs fn while capturing everything written to os.Stderr.
+func captureStderr(t *testing.T, fn func()) string {
+	t.Helper()
+	orig := os.Stderr
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("failed to create pipe: %v", err)
+	}
+	os.Stderr = w
+
+	done := make(chan string)
+	go func() {
+		out, _ := io.ReadAll(r)
+		done <- string(out)
+	}()
+
+	fn()
+
+	//nolint:errcheck
+	w.Close()
+	os.Stderr = orig
+	return <-done
 }

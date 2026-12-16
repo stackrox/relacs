@@ -3,6 +3,7 @@ package konflux
 import (
 	"context"
 	"fmt"
+	"os"
 	"sort"
 	"strings"
 
@@ -71,7 +72,11 @@ func ListFBCImages(ctx context.Context, c *client.Client, commit string) ([]FBCI
 
 	images := make([]FBCImage, 0, len(components))
 	for _, component := range components {
-		plr := newestPipelineRun(latestPerComponent[component])
+		runs := latestPerComponent[component]
+		plr := newestPipelineRun(runs)
+		if len(runs) > 1 {
+			fmt.Fprintf(os.Stderr, "WARNING: %d pipeline runs of component %s are tied for the newest timestamp, using %s\n", len(runs), component, plr.Metadata.Name)
+		}
 		image := FBCImage{
 			Component:   component,
 			PipelineRun: plr.Metadata.Name,
