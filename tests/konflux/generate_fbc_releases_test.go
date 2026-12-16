@@ -47,7 +47,6 @@ func fbcSnapshotJSON(name, component string) map[string]interface{} {
 			},
 		},
 		"spec": map[string]interface{}{
-			"application": "acs-" + component,
 			"components": []map[string]interface{}{
 				{
 					"name":           component,
@@ -117,9 +116,8 @@ func (s *GenerateFbcReleasesTestSuite) TestGenerateFbcReleases_Stage() {
 	s.Contains(byPlan, "acs-operator-index-stage-ocp-v4-15")
 	s.Equal("operator-index-ocp-v4-14-snapshot-abcde", byPlan["acs-operator-index-stage-ocp-v4-14"].Spec.Snapshot)
 	s.Equal("operator-index-ocp-v4-15-snapshot-fghij", byPlan["acs-operator-index-stage-ocp-v4-15"].Spec.Snapshot)
-	for _, release := range releases {
-		s.Contains(release.Metadata.Name, "-stage-0123456")
-	}
+	s.Equal("acs-fbc-stage-v4-14-0123456", byPlan["acs-operator-index-stage-ocp-v4-14"].Metadata.Name)
+	s.Equal("acs-fbc-stage-v4-15-0123456", byPlan["acs-operator-index-stage-ocp-v4-15"].Metadata.Name)
 }
 
 func (s *GenerateFbcReleasesTestSuite) TestGenerateFbcReleases_ProdOnMaster() {
@@ -142,7 +140,7 @@ func (s *GenerateFbcReleasesTestSuite) TestGenerateFbcReleases_ProdOnMaster() {
 	s.Len(releases, 1)
 	s.True(gock.IsDone())
 	s.Equal("acs-operator-index-prod-ocp-v4-14", releases[0].Spec.ReleasePlan)
-	s.Contains(releases[0].Metadata.Name, "-prod-0123456")
+	s.Equal("acs-fbc-prod-v4-14-0123456", releases[0].Metadata.Name)
 }
 
 func (s *GenerateFbcReleasesTestSuite) TestGenerateFbcReleases_ProdNotOnMaster() {

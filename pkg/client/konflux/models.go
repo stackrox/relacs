@@ -27,8 +27,7 @@ type Metadata struct {
 }
 
 type SnapshotSpec struct {
-	Application string              `json:"application" yaml:"application"`
-	Components  []SnapshotComponent `json:"components"`
+	Components []SnapshotComponent `json:"components"`
 }
 
 type Component struct {
