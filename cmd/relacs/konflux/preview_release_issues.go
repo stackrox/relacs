@@ -92,15 +92,18 @@ func RunPreviewReleaseIssues(cmd *cobra.Command, args []string, c *client.Client
 		return nil, err
 	}
 
-	if _, err := utils.NewVersion(tag); err != nil {
+	version, err := utils.NewVersion(tag)
+	if err != nil {
 		return nil, fmt.Errorf("invalid tag: %w", err)
 	}
+	// Jira's fixVersion only knows major.minor.patch, without the rc suffix.
+	fixVersion := version.String()
 
 	switch outputFormat {
 	case "query":
-		return common.RawOutput(jiraclient.BuildReleaseDataJQL(tag)), nil
+		return common.RawOutput(jiraclient.BuildReleaseDataJQL(fixVersion)), nil
 	case "browser":
-		if err := openBrowser(jiraclient.ReleaseDataSearchURL(tag)); err != nil {
+		if err := openBrowser(jiraclient.ReleaseDataSearchURL(fixVersion)); err != nil {
 			return nil, fmt.Errorf("failed to open browser: %w", err)
 		}
 		return common.NoOutput{}, nil
@@ -109,7 +112,7 @@ func RunPreviewReleaseIssues(cmd *cobra.Command, args []string, c *client.Client
 		return nil, fmt.Errorf("unsupported output format: %s", outputFormat)
 	}
 
-	issues, err := c.GetJira().FetchReleaseIssues(tag)
+	issues, err := c.GetJira().FetchReleaseIssues(fixVersion)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch release issues: %w", err)
 	}
@@ -130,8 +133,8 @@ func RunPreviewReleaseIssues(cmd *cobra.Command, args []string, c *client.Client
 	// The query and search URL are only rendered in JSON output; in YAML they
 	// dominate the document as long single-line quoted strings.
 	if outputFormat == "json" {
-		output.Query = jiraclient.BuildReleaseDataJQL(tag)
-		output.SearchURL = jiraclient.ReleaseDataSearchURL(tag)
+		output.Query = jiraclient.BuildReleaseDataJQL(fixVersion)
+		output.SearchURL = jiraclient.ReleaseDataSearchURL(fixVersion)
 	}
 	return output, nil
 }

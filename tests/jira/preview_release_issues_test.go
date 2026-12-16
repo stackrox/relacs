@@ -107,6 +107,42 @@ func (s *PreviewReleaseIssuesTestSuite) TestRunPreviewReleaseIssues_Query() {
 	s.True(gock.IsDone())
 }
 
+func (s *PreviewReleaseIssuesTestSuite) TestRunPreviewReleaseIssues_RCTagQueriesPlainVersion() {
+	helpers.MockJiraTokenValid()
+	// The mock only matches the JQL built from "4.11.0", so a matching request
+	// proves the rc suffix was stripped from the fixVersion.
+	helpers.MockJiraSearchIssues(jiraclient.BuildReleaseDataJQL(previewTestTag), []string{"ROX-123"})
+
+	testClient, err := helpers.SetupTestClient()
+	s.Require().NoError(err)
+	cmd := helpers.NewMockCommand()
+	s.Require().NoError(helpers.SetFlag(cmd, "tag", previewTestTag+"-rc.2"))
+	s.Require().NoError(helpers.SetFlag(cmd, "output", "text"))
+
+	output, err := konflux.RunPreviewReleaseIssues(cmd, []string{}, testClient)
+
+	s.NoError(err)
+	preview, ok := output.(konflux.PreviewReleaseIssuesOutput)
+	s.Require().True(ok)
+	s.Equal(previewTestTag+"-rc.2", preview.Tag)
+	s.Require().Len(preview.Issues, 1)
+	s.True(gock.IsDone())
+}
+
+func (s *PreviewReleaseIssuesTestSuite) TestRunPreviewReleaseIssues_QueryStripsRCSuffix() {
+	testClient, err := helpers.SetupTestClient()
+	s.Require().NoError(err)
+	cmd := helpers.NewMockCommand()
+	s.Require().NoError(helpers.SetFlag(cmd, "tag", previewTestTag+"-rc.2"))
+	s.Require().NoError(helpers.SetFlag(cmd, "output", "query"))
+
+	output, err := konflux.RunPreviewReleaseIssues(cmd, []string{}, testClient)
+
+	s.NoError(err)
+	s.Equal(common.RawOutput(jiraclient.BuildReleaseDataJQL(previewTestTag)), output)
+	s.True(gock.IsDone())
+}
+
 func (s *PreviewReleaseIssuesTestSuite) TestRunPreviewReleaseIssues_InvalidTag() {
 	testClient, err := helpers.SetupTestClient()
 	s.Require().NoError(err)
