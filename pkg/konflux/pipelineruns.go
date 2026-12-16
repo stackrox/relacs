@@ -67,21 +67,31 @@ func listPipelineRunsForCommit(ctx context.Context, c *client.Client, commit, or
 		pipelineRuns = filteredPLRs
 	}
 
-	sort.Slice(pipelineRuns, func(i, j int) bool {
+	sort.SliceStable(pipelineRuns, func(i, j int) bool {
 		return pipelineRuns[i].Metadata.CreationTimestamp.Before(*pipelineRuns[j].Metadata.CreationTimestamp)
 	})
 	return pipelineRuns, nil
 }
 
-// LatestPipelineRunsPerComponent returns the newest pipeline run per
-// component, keyed by the appstudio.openshift.io/component label.
-func LatestPipelineRunsPerComponent(pipelineRuns []kflx.PipelineRun) map[string]kflx.PipelineRun {
-	latest := make(map[string]kflx.PipelineRun)
+// LatestPipelineRunsPerComponent returns the pipeline runs tied for the
+// newest CreationTimestamp per component, keyed by the
+// appstudio.openshift.io/component label. Kubernetes timestamps have
+// one-second precision, so runs of one component can tie; all tied runs are
+// kept so callers can resolve or reject the ambiguity.
+func LatestPipelineRunsPerComponent(pipelineRuns []kflx.PipelineRun) map[string][]kflx.PipelineRun {
+	latest := make(map[string][]kflx.PipelineRun)
 	for _, plr := range pipelineRuns {
 		component := plr.Metadata.Labels["appstudio.openshift.io/component"]
-		existing, ok := latest[component]
-		if !ok || plr.Metadata.CreationTimestamp.After(*existing.Metadata.CreationTimestamp) {
-			latest[component] = plr
+		runs, ok := latest[component]
+		if !ok {
+			latest[component] = []kflx.PipelineRun{plr}
+			continue
+		}
+		switch {
+		case plr.Metadata.CreationTimestamp.After(*runs[0].Metadata.CreationTimestamp):
+			latest[component] = []kflx.PipelineRun{plr}
+		case plr.Metadata.CreationTimestamp.Equal(*runs[0].Metadata.CreationTimestamp):
+			latest[component] = append(runs, plr)
 		}
 	}
 	return latest

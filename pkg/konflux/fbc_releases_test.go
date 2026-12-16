@@ -248,13 +248,34 @@ func TestLatestPipelineRunsPerComponent(t *testing.T) {
 	latest := LatestPipelineRunsPerComponent([]kflx.PipelineRun{first, second, other})
 
 	if len(latest) != 2 {
-		t.Fatalf("expected 2 pipeline runs, got %d", len(latest))
+		t.Fatalf("expected 2 components, got %d", len(latest))
 	}
-	if latest["operator-index-ocp-v4-14"].Metadata.Name != second.Metadata.Name {
-		t.Errorf("expected newest pipeline run %q, got %q", second.Metadata.Name, latest["operator-index-ocp-v4-14"].Metadata.Name)
+	if len(latest["operator-index-ocp-v4-14"]) != 1 || latest["operator-index-ocp-v4-14"][0].Metadata.Name != second.Metadata.Name {
+		t.Errorf("expected newest pipeline run %q, got %v", second.Metadata.Name, latest["operator-index-ocp-v4-14"])
 	}
-	if latest["operator-index-ocp-v4-15"].Metadata.Name != other.Metadata.Name {
-		t.Errorf("expected pipeline run %q, got %q", other.Metadata.Name, latest["operator-index-ocp-v4-15"].Metadata.Name)
+	if len(latest["operator-index-ocp-v4-15"]) != 1 || latest["operator-index-ocp-v4-15"][0].Metadata.Name != other.Metadata.Name {
+		t.Errorf("expected pipeline run %q, got %v", other.Metadata.Name, latest["operator-index-ocp-v4-15"])
+	}
+}
+
+func TestLatestPipelineRunsPerComponentKeepsTies(t *testing.T) {
+	older := time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)
+	tied := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+	first := fbcPipelineRun("operator-index-ocp-v4-14-on-push-first", "operator-index-ocp-v4-14", older, "succeeded")
+	tiedA := fbcPipelineRun("operator-index-ocp-v4-14-on-push-a", "operator-index-ocp-v4-14", tied, "succeeded")
+	tiedB := fbcPipelineRun("operator-index-ocp-v4-14-on-push-b", "operator-index-ocp-v4-14", tied, "failed")
+
+	// The tied runs arrive in arbitrary order: the newest one replaces the
+	// older run, and the second tied run must be kept alongside the first.
+	latest := LatestPipelineRunsPerComponent([]kflx.PipelineRun{first, tiedA, tiedB})
+
+	if got := latest["operator-index-ocp-v4-14"]; len(got) != 2 {
+		t.Fatalf("expected 2 tied newest pipeline runs, got %v", got)
+	}
+
+	latest = LatestPipelineRunsPerComponent([]kflx.PipelineRun{tiedB, first, tiedA})
+	if got := latest["operator-index-ocp-v4-14"]; len(got) != 2 {
+		t.Fatalf("expected 2 tied newest pipeline runs regardless of order, got %v", got)
 	}
 }
 
@@ -262,44 +283,66 @@ func TestValidateFbcPipelineRuns(t *testing.T) {
 	created := time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)
 	succeeded := fbcPipelineRun("operator-index-ocp-v4-14-on-push-abcde", "operator-index-ocp-v4-14", created, "succeeded")
 
-	err := validateFbcPipelineRuns([]string{"operator-index-ocp-v4-14"}, map[string]kflx.PipelineRun{
-		"operator-index-ocp-v4-14": succeeded,
+	err := validateFbcPipelineRuns([]string{"operator-index-ocp-v4-14"}, map[string][]kflx.PipelineRun{
+		"operator-index-ocp-v4-14": {succeeded},
 	})
 	if err != nil {
 		t.Errorf("expected no error, got %v", err)
 	}
 
-	err = validateFbcPipelineRuns([]string{"operator-index-ocp-v4-14", "operator-index-ocp-v4-15"}, map[string]kflx.PipelineRun{
-		"operator-index-ocp-v4-14": succeeded,
+	err = validateFbcPipelineRuns([]string{"operator-index-ocp-v4-14", "operator-index-ocp-v4-15"}, map[string][]kflx.PipelineRun{
+		"operator-index-ocp-v4-14": {succeeded},
 	})
 	if err == nil || !strings.Contains(err.Error(), "operator-index-ocp-v4-15") {
 		t.Errorf("expected an error naming the missing component, got %v", err)
 	}
 
 	failed := fbcPipelineRun("operator-index-ocp-v4-15-on-push-abcde", "operator-index-ocp-v4-15", created, "failed")
-	err = validateFbcPipelineRuns([]string{"operator-index-ocp-v4-14", "operator-index-ocp-v4-15"}, map[string]kflx.PipelineRun{
-		"operator-index-ocp-v4-14": succeeded,
-		"operator-index-ocp-v4-15": failed,
+	err = validateFbcPipelineRuns([]string{"operator-index-ocp-v4-14", "operator-index-ocp-v4-15"}, map[string][]kflx.PipelineRun{
+		"operator-index-ocp-v4-14": {succeeded},
+		"operator-index-ocp-v4-15": {failed},
 	})
 	if err == nil || !strings.Contains(err.Error(), "operator-index-ocp-v4-15 (failed)") {
 		t.Errorf("expected an error naming the failed component with its state, got %v", err)
 	}
 
 	inProgress := fbcPipelineRun("operator-index-ocp-v4-15-on-push-abcde", "operator-index-ocp-v4-15", created, "in-progress")
-	err = validateFbcPipelineRuns([]string{"operator-index-ocp-v4-15"}, map[string]kflx.PipelineRun{
-		"operator-index-ocp-v4-15": inProgress,
+	err = validateFbcPipelineRuns([]string{"operator-index-ocp-v4-15"}, map[string][]kflx.PipelineRun{
+		"operator-index-ocp-v4-15": {inProgress},
 	})
 	if err == nil || !strings.Contains(err.Error(), "operator-index-ocp-v4-15 (in-progress)") {
 		t.Errorf("expected an error naming the in-progress component with its state, got %v", err)
 	}
 
+	tiedFailed := fbcPipelineRun("operator-index-ocp-v4-15-on-push-a", "operator-index-ocp-v4-15", created, "failed")
+	tiedSucceeded := fbcPipelineRun("operator-index-ocp-v4-15-on-push-b", "operator-index-ocp-v4-15", created, "succeeded")
+	err = validateFbcPipelineRuns([]string{"operator-index-ocp-v4-15"}, map[string][]kflx.PipelineRun{
+		"operator-index-ocp-v4-15": {tiedFailed, tiedSucceeded},
+	})
+	if err == nil || !strings.Contains(err.Error(), "multiple pipeline runs tied for the newest") {
+		t.Errorf("expected an error for tied newest pipeline runs, got %v", err)
+	}
+
 	unexpected := fbcPipelineRun("operator-index-ocp-v4-99-on-push-abcde", "operator-index-ocp-v4-99", created, "succeeded")
-	err = validateFbcPipelineRuns([]string{"operator-index-ocp-v4-14"}, map[string]kflx.PipelineRun{
-		"operator-index-ocp-v4-14": succeeded,
-		"operator-index-ocp-v4-99": unexpected,
+	err = validateFbcPipelineRuns([]string{"operator-index-ocp-v4-14"}, map[string][]kflx.PipelineRun{
+		"operator-index-ocp-v4-14": {succeeded},
+		"operator-index-ocp-v4-99": {unexpected},
 	})
 	if err == nil || !strings.Contains(err.Error(), "operator-index-ocp-v4-99") {
 		t.Errorf("expected an error naming the unexpected component, got %v", err)
+	}
+}
+
+func TestNewestPipelineRunBreaksTiesByName(t *testing.T) {
+	created := time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)
+	runA := fbcPipelineRun("operator-index-ocp-v4-14-on-push-aaa", "operator-index-ocp-v4-14", created, "succeeded")
+	runB := fbcPipelineRun("operator-index-ocp-v4-14-on-push-zzz", "operator-index-ocp-v4-14", created, "failed")
+
+	if got := newestPipelineRun([]kflx.PipelineRun{runA, runB}); got.Metadata.Name != runB.Metadata.Name {
+		t.Errorf("expected tie broken towards %q, got %q", runB.Metadata.Name, got.Metadata.Name)
+	}
+	if got := newestPipelineRun([]kflx.PipelineRun{runB, runA}); got.Metadata.Name != runB.Metadata.Name {
+		t.Errorf("expected tie broken towards %q regardless of order, got %q", runB.Metadata.Name, got.Metadata.Name)
 	}
 }
 

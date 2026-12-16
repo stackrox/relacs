@@ -146,3 +146,30 @@ func withResults(run map[string]interface{}, tag, digest string) map[string]inte
 	}
 	return run
 }
+
+func (s *ListFBCImagesTestSuite) TestListFBCImages_TiedNewestRuns() {
+	helpers.MockGitCommitBySHA(config.GitHubOrganization, config.OperatorIndexRepository, fbcTestSHA, fbcTestSHA)
+	labels := "pipelinesascode.tekton.dev/sha=" + fbcTestSHA +
+		",pipelinesascode.tekton.dev/url-org=" + config.GitHubOrganization +
+		",pipelinesascode.tekton.dev/url-repository=" + config.OperatorIndexRepository
+	helpers.MockK8sPipelineRuns(labels, map[string]interface{}{
+		"items": []map[string]interface{}{
+			// Two runs of the same component within the same second: the tie is
+			// broken by keeping the lexicographically greatest run name.
+			withResults(fbcPipelineRunFixture("operator-index-ocp-v4-16-on-push-aaa", "uid-1", "operator-index-ocp-v4-16", "2026-12-01T11:00:00Z", "True", "Completed"), "v4.16.3-fast", "sha256:aaa"),
+			withResults(fbcPipelineRunFixture("operator-index-ocp-v4-16-on-push-zzz", "uid-2", "operator-index-ocp-v4-16", "2026-12-01T11:00:00Z", "True", "Completed"), "v4.16.4-fast", "sha256:zzz"),
+		},
+	})
+	helpers.MockKubearchivePipelineRuns(labels, map[string]interface{}{"items": []map[string]interface{}{}})
+
+	testClient, err := helpers.SetupTestClient()
+	s.Require().NoError(err)
+
+	images, err := relacskonflux.ListFBCImages(s.T().Context(), testClient, fbcTestSHA)
+
+	s.NoError(err)
+	s.Require().Len(images, 1)
+	s.Equal("operator-index-ocp-v4-16-on-push-zzz", images[0].PipelineRun)
+	s.Equal("sha256:zzz", images[0].Digest)
+	s.True(gock.IsDone())
+}

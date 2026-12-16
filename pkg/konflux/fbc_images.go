@@ -33,6 +33,18 @@ func operatorIndexPipelineRuns(pipelineRuns []kflx.PipelineRun) []kflx.PipelineR
 	return filtered
 }
 
+// newestPipelineRun returns the single newest run of a component, breaking
+// timestamp ties by keeping the lexicographically greatest run name.
+func newestPipelineRun(runs []kflx.PipelineRun) kflx.PipelineRun {
+	newest := runs[0]
+	for _, plr := range runs[1:] {
+		if plr.Metadata.Name > newest.Metadata.Name {
+			newest = plr
+		}
+	}
+	return newest
+}
+
 func ListFBCImages(ctx context.Context, c *client.Client, commit string) ([]FBCImage, error) {
 	pipelineRuns, err := ListPipelineRuns(ctx, c, ListPipelineRunsOptions{
 		Commit: commit,
@@ -59,7 +71,7 @@ func ListFBCImages(ctx context.Context, c *client.Client, commit string) ([]FBCI
 
 	images := make([]FBCImage, 0, len(components))
 	for _, component := range components {
-		plr := latestPerComponent[component]
+		plr := newestPipelineRun(latestPerComponent[component])
 		image := FBCImage{
 			Component:   component,
 			PipelineRun: plr.Metadata.Name,
