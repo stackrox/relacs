@@ -157,6 +157,10 @@ func (s *GenerateFbcReleasesTestSuite) TestGenerateFbcReleases_Stage() {
 	s.Equal("operator-index-ocp-v4-15-snapshot-fghij", byPlan["acs-operator-index-stage-ocp-v4-15"].Spec.Snapshot)
 	s.Equal("acs-fbc-stage-v4-14-0123456", byPlan["acs-operator-index-stage-ocp-v4-14"].Metadata.Name)
 	s.Equal("acs-fbc-stage-v4-15-0123456", byPlan["acs-operator-index-stage-ocp-v4-15"].Metadata.Name)
+	for _, release := range releases {
+		s.Equal(generateFbcTestAuthor, release.Metadata.Labels["release.appstudio.openshift.io/author"])
+		s.Equal(generateFbcTestSHA, release.Metadata.Labels["acs-release-commit"])
+	}
 }
 
 func (s *GenerateFbcReleasesTestSuite) TestGenerateFbcReleases_ProdOnMaster() {
