@@ -16,7 +16,7 @@ func (c *Client) GetComponents(ctx context.Context, labels []string) ([]Componen
 	opts := kubearchive.QueryOptions{
 		LabelSelector: strings.Join(labels, ","),
 	}
-	components, err := kubearchive.QueryResources[Component](ctx, ka, "appstudio.redhat.com", "v1alpha1", "components", opts)
+	components, err := kubearchive.QueryLiveResources[Component](ctx, ka, "appstudio.redhat.com", "v1alpha1", "components", opts)
 	if err != nil {
 		return nil, fmt.Errorf("failed to retrieve matching components: %w", err)
 	}

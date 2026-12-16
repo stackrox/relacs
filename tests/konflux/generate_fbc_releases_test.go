@@ -75,7 +75,6 @@ func (s *GenerateFbcReleasesTestSuite) mockComponents(names []string) {
 	response := map[string]interface{}{"items": items}
 
 	helpers.MockQueryResources(helpers.TestK8sAPIServerURL, "appstudio.redhat.com", "v1alpha1", "components", config.KonfluxTenant, "", response)
-	helpers.MockQueryResources(config.KubearchiveAPIURL, "appstudio.redhat.com", "v1alpha1", "components", config.KonfluxTenant, "", response)
 }
 
 func (s *GenerateFbcReleasesTestSuite) mockSnapshots(labels string, snapshots ...map[string]interface{}) {
@@ -226,6 +225,44 @@ func (s *GenerateFbcReleasesTestSuite) TestGenerateFbcReleases_CommitNotFullLeng
 
 	s.Require().Error(err)
 	s.Contains(err.Error(), "full-length commit SHA")
+}
+
+func (s *GenerateFbcReleasesTestSuite) TestGenerateFbcReleases_IgnoresArchivedComponents() {
+	helpers.MockGitCommitBySHA(generateFbcTestOrg, generateFbcTestRepo, generateFbcTestSHA, generateFbcTestSHA)
+	s.mockComponents([]string{"operator-index-ocp-v4-14"})
+	helpers.MockQueryResources(config.KubearchiveAPIURL, "appstudio.redhat.com", "v1alpha1", "components", config.KonfluxTenant, "", map[string]interface{}{
+		"items": []map[string]interface{}{fbcComponentJSON("operator-index-ocp-v4-99")},
+	})
+	s.mockSnapshots(generateFbcTestSnapshotSHA,
+		fbcSnapshotJSON("operator-index-ocp-v4-14-snapshot-abcde", "operator-index-ocp-v4-14"),
+	)
+	helpers.MockSelfSubjectReview(helpers.TestK8sAPIServerURL, generateFbcTestAuthor)
+
+	releases, err := s.generateFbcReleases(relacskonflux.GenerateFbcReleasesOptions{
+		Environment: "stage",
+		Commit:      generateFbcTestSHA,
+		Org:         generateFbcTestOrg,
+		Repo:        generateFbcTestRepo,
+	})
+
+	s.NoError(err)
+	s.Len(releases, 1)
+	s.Equal("operator-index-ocp-v4-14-snapshot-abcde", releases[0].Spec.Snapshot)
+}
+
+func (s *GenerateFbcReleasesTestSuite) TestGenerateFbcReleases_ComponentsQueryFailure() {
+	helpers.MockGitCommitBySHA(generateFbcTestOrg, generateFbcTestRepo, generateFbcTestSHA, generateFbcTestSHA)
+	helpers.MockQueryResourcesAuthFailure(helpers.TestK8sAPIServerURL, "appstudio.redhat.com", "v1alpha1", "components", config.KonfluxTenant)
+
+	_, err := s.generateFbcReleases(relacskonflux.GenerateFbcReleasesOptions{
+		Environment: "stage",
+		Commit:      generateFbcTestSHA,
+		Org:         generateFbcTestOrg,
+		Repo:        generateFbcTestRepo,
+	})
+
+	s.Require().Error(err)
+	s.Contains(err.Error(), "failed to list components")
 }
 
 func (s *GenerateFbcReleasesTestSuite) TestGenerateFbcReleases_UnexpectedSnapshot() {
