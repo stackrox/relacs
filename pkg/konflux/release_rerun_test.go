@@ -422,3 +422,32 @@ func (s *ReleaseRerunTestSuite) TestIsReleaseOrRerunSucceeded_MultipleReruns_Pic
 	s.Equal(secondRerunName, successfulName, "Should pick the most recent successful rerun")
 	s.True(gock.IsDone())
 }
+
+func (s *ReleaseRerunTestSuite) TestGetOperatorBundleImageForRelease_NotSucceeded() {
+	name := "acs-4-10--4-10-13--prod-1"
+
+	helpers.MockQueryResource(helpers.TestK8sAPIServerURL, "appstudio.redhat.com", "v1alpha1", "releases", config.KonfluxTenant, name, map[string]interface{}{
+		"metadata": map[string]interface{}{
+			"name": name,
+			"uid":  "uid-1",
+		},
+		"spec": map[string]interface{}{
+			"releasePlan": "acs-prod-rp",
+			"snapshot":    "snap-1",
+		},
+		"status": map[string]interface{}{
+			"conditions": []map[string]interface{}{
+				{"type": "Released", "status": "False", "reason": "Progressing"},
+			},
+		},
+	})
+
+	testClient, err := helpers.SetupTestClient()
+	s.Require().NoError(err)
+
+	_, err = GetOperatorBundleImageForRelease(s.ctx, testClient, name)
+
+	s.Require().Error(err)
+	s.Contains(err.Error(), "has not succeeded (state: progressing)")
+	s.True(gock.IsDone())
+}
