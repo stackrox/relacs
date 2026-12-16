@@ -25,6 +25,7 @@ const (
 	GeneratedTimestampAnnotation = BaseAnnotation + "/" + "generated-timestamp"
 	VersionAnnotation            = BaseAnnotation + "/" + "version"
 	ACSReleaseVersionLabel       = "acs-release-version"
+	ACSReleaseCommitLabel        = "acs-release-commit"
 	ACSStageReleaseLabel         = "acs-stage-release"
 	KonfluxAuthorLabel           = "release.appstudio.openshift.io/author"
 )
