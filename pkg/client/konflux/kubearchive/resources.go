@@ -113,6 +113,27 @@ func QueryResources[T HasUID](ctx context.Context, c *Client, apiGroup, version,
 	return mergeByUID(clusterItems, archiveItems), nil
 }
 
+// QueryLiveResources queries only the live K8s cluster, without merging in
+// archived resources. Use for resources whose current set matters, e.g. to
+// determine which components currently exist in the cluster.
+func QueryLiveResources[T any](ctx context.Context, c *Client, apiGroup, version, resource string, opts QueryOptions) ([]T, error) {
+	if c.k8sAPIServerURL == "" {
+		return nil, fmt.Errorf("kubernetes API server URL not configured — ensure kubeconfig is loaded")
+	}
+	path := fmt.Sprintf("/apis/%s/%s/namespaces/%s/%s", apiGroup, version, c.namespace, resource)
+
+	params := url.Values{}
+	if opts.LabelSelector != "" {
+		params.Set("labelSelector", opts.LabelSelector)
+	}
+
+	items, err := queryAllPages[T](ctx, c.doRequestToK8sAPI, path, resource, params)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query live %s: %w", resource, err)
+	}
+	return items, nil
+}
+
 func querySingleResource[T any](resp *http.Response, resource, name string) (T, error) {
 	var zero T
 	//nolint:errcheck
