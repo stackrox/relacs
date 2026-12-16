@@ -13,8 +13,8 @@ Commands for interacting with GitHub repositories, teams, and organizations.
 | get-commit-for-tag | Get the commit SHA for a given Git tag |
 | get-commit-from-acs-version | Get the commit SHA for a given ACS version (from make tag) |
 | list-prs | List the pull requests for a given repository and base branch |
-| list-vulns-by-cve | List CVEs from image vulnerability scans for a given Git tag |
-| list-vulns-by-image | List image vulnerability scan results for a given Git tag |
+| list-vulns-by-cve | List CVEs from image vulnerability scans for a given Git tag or commit |
+| list-vulns-by-image | List image vulnerability scan results for a given Git tag or commit |
 
 ## Konflux group: `relacs konflux [subcommand]`
 
@@ -23,13 +23,13 @@ Commands for interacting with Konflux build system
 | Command | Description |
 |---------|-------------|
 | generate-fbc-releases | Generate Release CRs for publishing the FBC images of an operator-index commit |
-| get-custom-snapshot | Get the custom snapshot for a given Git tag |
-| get-operator-bundle-image | Get the operator bundle image for a given Git tag |
-| get-operator-index-image | Get the operator index image for a given Git tag |
+| get-custom-snapshot | Get the custom snapshot for a given Git tag or commit |
+| get-operator-bundle-image | Get the operator bundle image for a given Git tag or commit |
+| get-operator-index-image | Get the operator index image for a given Git tag or commit |
 | get-release | Get information about a given Konflux release |
 | get-released-operator-bundle-image | Get the operator bundle image for a given release |
-| list-conforma-runs | List the Conforma pipeline runs triggered by a given Git tag, supports all Conforma scenarios |
-| list-conforma-violations | List the Conforma violations for a given Git tag, supports all Conforma scenarios |
+| list-conforma-runs | List the Conforma pipeline runs for a given Git tag or commit, supports all Conforma scenarios |
+| list-conforma-violations | List the Conforma violations for a given Git tag or commit, supports all Conforma scenarios |
 | list-fbc-images | List the FBC images built for an operator-index commit |
 | list-pipelineruns | List the pipeline runs for a given Git tag or commit |
 | list-pipelineruns-for-tag | List the pipeline runs for a given Git tag (deprecated: use list-pipelineruns) |

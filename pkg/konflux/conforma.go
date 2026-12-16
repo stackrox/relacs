@@ -55,22 +55,40 @@ type ConformaViolations struct {
 // retrieved (e.g. they failed before the report step ran) in SkippedRuns. It
 // errors only when no report could be read at all because runs were skipped;
 // while every run is still in progress, the partial result is returned.
-func ListConformaViolations(ctx context.Context, c *client.Client, org, repo, tag, scenario string) (ConformaViolations, error) {
-	pipelineRuns, err := conformaPipelineRunsForScenario(ctx, c, org, repo, tag, scenario)
+type ConformaViolationsOptions struct {
+	Org      string
+	Repo     string
+	Tag      string
+	Commit   string
+	Scenario string
+}
+
+func ListConformaViolations(ctx context.Context, c *client.Client, opts ConformaViolationsOptions) (ConformaViolations, error) {
+	pipelineRuns, err := conformaPipelineRunsForScenario(ctx, c, ConformaRunsOptions{
+		Org:      opts.Org,
+		Repo:     opts.Repo,
+		Tag:      opts.Tag,
+		Commit:   opts.Commit,
+		Scenario: opts.Scenario,
+	})
 	if err != nil {
 		return ConformaViolations{}, fmt.Errorf("failed to get conforma pipeline runs: %w", err)
 	}
 
-	return violationsFromPipelineRuns(ctx, c, pipelineRuns, tag)
+	ref := opts.Tag
+	if ref == "" {
+		ref = opts.Commit
+	}
+	return violationsFromPipelineRuns(ctx, c, pipelineRuns, ref)
 }
 
 // violationsFromPipelineRuns lists the violations reported by the given
 // conforma pipeline runs, reading the report of the most recent run per
 // component and scenario.
-func violationsFromPipelineRuns(ctx context.Context, c *client.Client, pipelineRuns []kflx.PipelineRun, tag string) (ConformaViolations, error) {
+func violationsFromPipelineRuns(ctx context.Context, c *client.Client, pipelineRuns []kflx.PipelineRun, ref string) (ConformaViolations, error) {
 	conformaRuns := latestPipelineRunPerComponentAndScenario(pipelineRuns)
 	if len(conformaRuns) == 0 {
-		return ConformaViolations{}, fmt.Errorf("no conforma pipeline runs found for tag %s", tag)
+		return ConformaViolations{}, fmt.Errorf("no conforma pipeline runs found for %s", ref)
 	}
 
 	result := ConformaViolations{}
@@ -110,7 +128,7 @@ func violationsFromPipelineRuns(ctx context.Context, c *client.Client, pipelineR
 		reportsRead++
 	}
 	if reportsRead == 0 && len(result.SkippedRuns) > 0 {
-		return ConformaViolations{}, fmt.Errorf("failed to retrieve any conforma report for tag %s (%d run(s) still in progress)", tag, len(result.InProgressRuns))
+		return ConformaViolations{}, fmt.Errorf("failed to retrieve any conforma report for %s (%d run(s) still in progress)", ref, len(result.InProgressRuns))
 	}
 	// When every run is still in progress, the result is partial with the
 	// runs listed in InProgressRuns rather than an error.

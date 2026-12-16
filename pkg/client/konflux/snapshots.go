@@ -33,7 +33,7 @@ func (c *Client) GetSnapshots(ctx context.Context, labels []string) ([]Snapshot,
 	return snapshots, nil
 }
 
-func (s Snapshot) GetOperatorBundleImage(tag string) (string, error) {
+func (s Snapshot) GetOperatorBundleImage() (string, error) {
 	application, ok := s.Metadata.Labels["appstudio.openshift.io/application"]
 	if !ok {
 		return "", fmt.Errorf("application not found in snapshot labels")
