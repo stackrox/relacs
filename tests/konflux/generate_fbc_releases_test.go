@@ -385,3 +385,25 @@ func (s *GenerateFbcReleasesTestSuite) TestGenerateFbcReleases_MissingPipelineRu
 	s.Contains(err.Error(), "no pipeline run found")
 	s.Contains(err.Error(), "operator-index-ocp-v4-15")
 }
+
+func (s *GenerateFbcReleasesTestSuite) TestGenerateFbcReleases_TiedNewestPipelineRuns() {
+	helpers.MockGitCommitBySHA(generateFbcTestOrg, generateFbcTestRepo, generateFbcTestSHA, generateFbcTestSHA)
+	s.mockComponents([]string{"operator-index-ocp-v4-14"})
+	// Two runs of the same component within the same second: it is ambiguous
+	// which one is the newest, so the validation must reject the component.
+	s.mockPipelineRuns(
+		fbcPipelineRunJSON("operator-index-ocp-v4-14-on-push-aaa", "operator-index-ocp-v4-14", "True", "2026-12-15T12:00:00Z"),
+		fbcPipelineRunJSON("operator-index-ocp-v4-14-on-push-zzz", "operator-index-ocp-v4-14", "False", "2026-12-15T12:00:00Z"),
+	)
+
+	_, err := s.generateFbcReleases(relacskonflux.GenerateFbcReleasesOptions{
+		Environment: "stage",
+		Commit:      generateFbcTestSHA,
+		Org:         generateFbcTestOrg,
+		Repo:        generateFbcTestRepo,
+	})
+
+	s.Require().Error(err)
+	s.Contains(err.Error(), "multiple pipeline runs tied for the newest")
+	s.Contains(err.Error(), "operator-index-ocp-v4-14")
+}

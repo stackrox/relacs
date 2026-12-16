@@ -164,21 +164,29 @@ func getFbcComponent(snapshot kflx.Snapshot) (string, error) {
 
 // validateFbcPipelineRuns ensures every operator-index component has exactly
 // one newest pipeline run for the commit, and that it succeeded.
-func validateFbcPipelineRuns(components []string, latestPerComponent map[string]kflx.PipelineRun) error {
+func validateFbcPipelineRuns(components []string, latestPerComponent map[string][]kflx.PipelineRun) error {
 	var missing []string
+	var ambiguous []string
 	var notSucceeded []string
 	for _, component := range components {
-		plr, ok := latestPerComponent[component]
+		runs, ok := latestPerComponent[component]
 		if !ok {
 			missing = append(missing, component)
 			continue
 		}
-		if state := pipelineRunState(plr); state != "succeeded" {
+		if len(runs) > 1 {
+			ambiguous = append(ambiguous, component)
+			continue
+		}
+		if state := pipelineRunState(runs[0]); state != "succeeded" {
 			notSucceeded = append(notSucceeded, fmt.Sprintf("%s (%s)", component, state))
 		}
 	}
 	if len(missing) > 0 {
 		return fmt.Errorf("no pipeline run found for component(s) %s", strings.Join(sortedStrings(missing), ", "))
+	}
+	if len(ambiguous) > 0 {
+		return fmt.Errorf("multiple pipeline runs tied for the newest for component(s) %s", strings.Join(sortedStrings(ambiguous), ", "))
 	}
 	if len(notSucceeded) > 0 {
 		return fmt.Errorf("the newest pipeline run did not succeed for component(s) %s", strings.Join(sortedStrings(notSucceeded), ", "))
@@ -239,7 +247,7 @@ func RenderFbcRelease(snapshot kflx.Snapshot, component, environment, commit, au
 			Name:      fmt.Sprintf("acs-fbc-%s-%s-%s", environment, ocpVersion, shortSHA(commit)),
 			Namespace: config.KonfluxTenant,
 			Labels: map[string]string{
-				KonfluxAuthorLabel:     author,
+				KonfluxAuthorLabel:    author,
 				ACSReleaseCommitLabel: commit,
 			},
 			Annotations: map[string]string{
