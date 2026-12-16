@@ -23,7 +23,7 @@ func (c *Client) GetPodLogs(ctx context.Context, podName string, opts LogOptions
 	// Try live K8s cluster first, fall back to KubeArchive.
 	if c.k8sAPIServerURL != "" {
 		logs, err := c.fetchPodLogs(ctx, c.doRequestToK8sAPI, podName, path, params)
-		if err == nil {
+		if err == nil && !containerLogsGone(logs) {
 			return logs, nil
 		}
 		var apiErr *APIError
@@ -67,4 +67,11 @@ func (c *Client) fetchPodLogs(ctx context.Context, doReq doRequestFunc, podName,
 	}
 
 	return strings.TrimSpace(string(body)), nil
+}
+
+// containerLogsGone reports whether the live API answered with the kubelet's
+// placeholder for a container whose logs are no longer on the node. The API
+// server returns this with HTTP 200, so only the body tells it apart.
+func containerLogsGone(logs string) bool {
+	return strings.HasPrefix(logs, "unable to retrieve container logs for ")
 }

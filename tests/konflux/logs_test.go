@@ -86,6 +86,25 @@ func (s *LogsTestSuite) TestGetPodLogs_K8sAuthFailure_FallsBackToKubeArchive() {
 	s.True(gock.IsDone())
 }
 
+func (s *LogsTestSuite) TestGetPodLogs_ContainerLogsGone_FallsBackToKubeArchive() {
+	podName := "finished-pod"
+	container := "step-report-json"
+	logOutput := `{"success": true}`
+
+	helpers.MockGetPodLogs(helpers.TestK8sAPIServerURL, config.KonfluxTenant, podName, container,
+		"unable to retrieve container logs for cri-o://ee7a9edf8156de5b036ad7d41ae5b0405b7d6c57b57125e90506e7dd968f18a2")
+	helpers.MockGetPodLogs(config.KubearchiveAPIURL, config.KonfluxTenant, podName, container, logOutput)
+
+	testClient, err := helpers.SetupTestClient()
+	s.Require().NoError(err)
+
+	logs, err := testClient.GetKonflux().GetPodLogs(s.ctx, podName, container)
+
+	s.NoError(err)
+	s.Equal(logOutput, logs)
+	s.True(gock.IsDone())
+}
+
 func (s *LogsTestSuite) TestGetPodLogs_TrimsWhitespace() {
 	podName := "my-pod"
 	container := "step-test"
