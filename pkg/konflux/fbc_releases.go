@@ -18,9 +18,6 @@ const (
 	// FbcComponentPrefix is the name prefix of the operator-index OCP-version
 	// components in Konflux.
 	FbcComponentPrefix = "operator-index-ocp-"
-	// FbcApplicationPrefix is the name prefix of the operator-index
-	// applications in Konflux.
-	FbcApplicationPrefix = "acs-operator-index"
 	// OriginalSnapshotAnnotation marks snapshot copies created by the retired
 	// generate-releases.sh script. They still carry the same commit label as
 	// the original snapshots and must be excluded.
@@ -108,7 +105,7 @@ func GenerateFbcReleases(ctx context.Context, c *client.Client, opts GenerateFbc
 	releases := make([]FbcRelease, 0, len(selected))
 	for _, component := range fbcComponents {
 		snapshot := selected[component]
-		release, err := RenderFbcRelease(snapshot, opts.Environment, commit, author, now)
+		release, err := RenderFbcRelease(snapshot, component, opts.Environment, commit, author, now)
 		if err != nil {
 			return nil, fmt.Errorf("failed to render release for component %s: %w", component, err)
 		}
@@ -135,7 +132,7 @@ func selectFbcSnapshots(snapshots []kflx.Snapshot) (map[string]kflx.Snapshot, er
 		}
 	}
 	if len(selected) == 0 {
-		return nil, fmt.Errorf("no %s* snapshots found", FbcApplicationPrefix)
+		return nil, fmt.Errorf("no snapshots with a %s* component found", FbcComponentPrefix)
 	}
 	return selected, nil
 }
@@ -193,23 +190,17 @@ func validateFbcSnapshots(components []string, selected map[string]kflx.Snapshot
 	return nil
 }
 
-func RenderFbcRelease(snapshot kflx.Snapshot, environment, commit, author string, now time.Time) (FbcRelease, error) {
-	application := snapshot.Spec.Application
-	releasePlan, err := renderFbcReleasePlanName(application, environment)
+func RenderFbcRelease(snapshot kflx.Snapshot, component, environment, commit, author string, now time.Time) (FbcRelease, error) {
+	ocpVersion, err := ocpVersionFromComponent(component)
 	if err != nil {
 		return FbcRelease{}, err
 	}
-
-	// Crop the release name to 51 characters to leave room for the suffix
-	// Konflux appends on re-runs (Kubernetes limit: 63 characters).
-	suffix := fmt.Sprintf("%s-%s-%s", now.UTC().Format("20060102"), environment, shortSHA(commit))
-	name := crop(fmt.Sprintf("%s-%s", application, suffix), 51)
 
 	return FbcRelease{
 		Kind:       "Release",
 		APIVersion: "appstudio.redhat.com/v1alpha1",
 		Metadata: kflx.Metadata{
-			Name:      name,
+			Name:      fmt.Sprintf("acs-fbc-%s-%s-%s", environment, ocpVersion, shortSHA(commit)),
 			Namespace: config.KonfluxTenant,
 			Labels: map[string]string{
 				KonfluxAuthorLabel: author,
@@ -221,17 +212,18 @@ func RenderFbcRelease(snapshot kflx.Snapshot, environment, commit, author string
 			},
 		},
 		Spec: FbcReleaseSpec{
-			ReleasePlan: releasePlan,
+			ReleasePlan: fmt.Sprintf("acs-operator-index-%s-ocp-%s", environment, ocpVersion),
 			Snapshot:    snapshot.Metadata.Name,
 		},
 	}, nil
 }
 
-func renderFbcReleasePlanName(application, environment string) (string, error) {
-	if !strings.HasPrefix(application, FbcApplicationPrefix) {
-		return "", fmt.Errorf("unexpected application name %q: expected prefix %q", application, FbcApplicationPrefix)
+func ocpVersionFromComponent(component string) (string, error) {
+	version, ok := strings.CutPrefix(component, FbcComponentPrefix)
+	if !ok || version == "" {
+		return "", fmt.Errorf("component name %q is missing the OCP version after prefix %s", component, FbcComponentPrefix)
 	}
-	return FbcApplicationPrefix + "-" + environment + strings.TrimPrefix(application, FbcApplicationPrefix), nil
+	return version, nil
 }
 
 func shortSHA(commit string) string {
@@ -239,11 +231,4 @@ func shortSHA(commit string) string {
 		return commit[:7]
 	}
 	return commit
-}
-
-func crop(s string, maxLen int) string {
-	if len(s) > maxLen {
-		return s[:maxLen]
-	}
-	return s
 }
