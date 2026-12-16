@@ -110,13 +110,20 @@ type OperatorIndexImage struct {
 	ImageDigest string
 }
 
-func GetOperatorIndexImage(ctx context.Context, c *client.Client, org, repo, tag string) (OperatorIndexImage, error) {
-	commit, err := github.GetCommitForTag(ctx, c, org, repo, tag)
+type GetOperatorIndexImageOptions struct {
+	Org    string
+	Repo   string
+	Tag    string
+	Commit string
+}
+
+func GetOperatorIndexImage(ctx context.Context, c *client.Client, opts GetOperatorIndexImageOptions) (OperatorIndexImage, error) {
+	commitInfo, err := github.GetCommitForTagOrCommit(ctx, c, opts.Org, opts.Repo, opts.Tag, opts.Commit)
 	if err != nil {
-		return OperatorIndexImage{}, fmt.Errorf("failed to get commit for tag: %w", err)
+		return OperatorIndexImage{}, fmt.Errorf("failed to resolve commit: %w", err)
 	}
 
-	labels := append(getLabelsForPipelineRuns(org, repo, commit.SHA),
+	labels := append(getLabelsForPipelineRuns(opts.Org, opts.Repo, commitInfo.SHA),
 		"tekton.dev/pipeline=operator-index-on-push",
 	)
 	plrs, err := c.GetKonflux().GetPipelineRuns(ctx, labels)
@@ -124,18 +131,29 @@ func GetOperatorIndexImage(ctx context.Context, c *client.Client, org, repo, tag
 		return OperatorIndexImage{}, fmt.Errorf("failed to get operator-index-on-push pipeline runs: %w", err)
 	}
 
-	// Filter to runs for this tag and pick the most recent one (or alphabetically highest if same timestamp).
+	// With a tag, only keep runs for that tag; with a commit, only keep runs
+	// that didn't run for a tag. Pick the most recent one (or alphabetically
+	// highest if same timestamp).
 	var matched []kflx.PipelineRun
 	for _, plr := range plrs {
-		if plr.Metadata.Annotations["pipelinesascode.tekton.dev/branch"] == "refs/tags/"+tag {
+		branch := plr.Metadata.Annotations["pipelinesascode.tekton.dev/branch"]
+		if opts.Tag != "" {
+			if branch == "refs/tags/"+opts.Tag {
+				matched = append(matched, plr)
+			}
+		} else if !strings.HasPrefix(branch, "refs/tags/") {
 			matched = append(matched, plr)
 		}
 	}
+	ref := opts.Tag
+	if ref == "" {
+		ref = commitInfo.SHA
+	}
 	if len(matched) == 0 {
-		return OperatorIndexImage{}, fmt.Errorf("no operator-index-on-push pipeline run found for tag %s", tag)
+		return OperatorIndexImage{}, fmt.Errorf("no operator-index-on-push pipeline run found for %s", ref)
 	}
 	if len(matched) > 1 {
-		fmt.Fprintf(os.Stderr, "WARNING: Multiple operator-index-on-push pipeline runs found for tag %s. Returning results from the latest run.\n", tag)
+		fmt.Fprintf(os.Stderr, "WARNING: Multiple operator-index-on-push pipeline runs found for %s. Returning results from the latest run.\n", ref)
 	}
 
 	sort.Slice(matched, func(i, j int) bool {
