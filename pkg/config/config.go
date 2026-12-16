@@ -4,6 +4,8 @@ const (
 	GitHubOrganization        = "stackrox"
 	MainGitHubRepository      = "stackrox"
 	OperatorIndexRepository   = "operator-index"
+	// OperatorIndexDefaultBranch is the branch prod releases must target.
+	OperatorIndexDefaultBranch = "master"
 	KonfluxTenant             = "rh-acs-tenant"
 	KonfluxApplicationPrefix  = "acs"
 	KonfluxHost               = "konflux-ui.apps.stone-prd-rh01.pg1f.p1.openshiftapps.com"

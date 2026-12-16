@@ -210,6 +210,95 @@ func TestValidateFbcSnapshots(t *testing.T) {
 	}
 }
 
+func fbcPipelineRun(name, component string, created time.Time, state string) kflx.PipelineRun {
+	var conditionStatus string
+	switch state {
+	case "succeeded":
+		conditionStatus = "True"
+	case "failed":
+		conditionStatus = "False"
+	default:
+		conditionStatus = "Unknown"
+	}
+	return kflx.PipelineRun{
+		Metadata: kflx.Metadata{
+			Name:              name,
+			CreationTimestamp: &created,
+			Labels: map[string]string{
+				"appstudio.openshift.io/component": component,
+			},
+		},
+		Status: kflx.PipelineRunStatus{
+			Conditions: []kflx.PipelineRunCondition{{Type: "Succeeded", Status: conditionStatus}},
+		},
+	}
+}
+
+func TestLatestPipelineRunsPerComponent(t *testing.T) {
+	older := time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)
+	newer := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+	first := fbcPipelineRun("operator-index-ocp-v4-14-on-push-first", "operator-index-ocp-v4-14", older, "succeeded")
+	second := fbcPipelineRun("operator-index-ocp-v4-14-on-push-second", "operator-index-ocp-v4-14", newer, "failed")
+	other := fbcPipelineRun("operator-index-ocp-v4-15-on-push-first", "operator-index-ocp-v4-15", older, "succeeded")
+
+	latest := LatestPipelineRunsPerComponent([]kflx.PipelineRun{first, second, other})
+
+	if len(latest) != 2 {
+		t.Fatalf("expected 2 pipeline runs, got %d", len(latest))
+	}
+	if latest["operator-index-ocp-v4-14"].Metadata.Name != second.Metadata.Name {
+		t.Errorf("expected newest pipeline run %q, got %q", second.Metadata.Name, latest["operator-index-ocp-v4-14"].Metadata.Name)
+	}
+	if latest["operator-index-ocp-v4-15"].Metadata.Name != other.Metadata.Name {
+		t.Errorf("expected pipeline run %q, got %q", other.Metadata.Name, latest["operator-index-ocp-v4-15"].Metadata.Name)
+	}
+}
+
+func TestValidateFbcPipelineRuns(t *testing.T) {
+	created := time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)
+	succeeded := fbcPipelineRun("operator-index-ocp-v4-14-on-push-abcde", "operator-index-ocp-v4-14", created, "succeeded")
+
+	err := validateFbcPipelineRuns([]string{"operator-index-ocp-v4-14"}, map[string]kflx.PipelineRun{
+		"operator-index-ocp-v4-14": succeeded,
+	})
+	if err != nil {
+		t.Errorf("expected no error, got %v", err)
+	}
+
+	err = validateFbcPipelineRuns([]string{"operator-index-ocp-v4-14", "operator-index-ocp-v4-15"}, map[string]kflx.PipelineRun{
+		"operator-index-ocp-v4-14": succeeded,
+	})
+	if err == nil || !strings.Contains(err.Error(), "operator-index-ocp-v4-15") {
+		t.Errorf("expected an error naming the missing component, got %v", err)
+	}
+
+	failed := fbcPipelineRun("operator-index-ocp-v4-15-on-push-abcde", "operator-index-ocp-v4-15", created, "failed")
+	err = validateFbcPipelineRuns([]string{"operator-index-ocp-v4-14", "operator-index-ocp-v4-15"}, map[string]kflx.PipelineRun{
+		"operator-index-ocp-v4-14": succeeded,
+		"operator-index-ocp-v4-15": failed,
+	})
+	if err == nil || !strings.Contains(err.Error(), "operator-index-ocp-v4-15 (failed)") {
+		t.Errorf("expected an error naming the failed component with its state, got %v", err)
+	}
+
+	inProgress := fbcPipelineRun("operator-index-ocp-v4-15-on-push-abcde", "operator-index-ocp-v4-15", created, "in-progress")
+	err = validateFbcPipelineRuns([]string{"operator-index-ocp-v4-15"}, map[string]kflx.PipelineRun{
+		"operator-index-ocp-v4-15": inProgress,
+	})
+	if err == nil || !strings.Contains(err.Error(), "operator-index-ocp-v4-15 (in-progress)") {
+		t.Errorf("expected an error naming the in-progress component with its state, got %v", err)
+	}
+
+	unexpected := fbcPipelineRun("operator-index-ocp-v4-99-on-push-abcde", "operator-index-ocp-v4-99", created, "succeeded")
+	err = validateFbcPipelineRuns([]string{"operator-index-ocp-v4-14"}, map[string]kflx.PipelineRun{
+		"operator-index-ocp-v4-14": succeeded,
+		"operator-index-ocp-v4-99": unexpected,
+	})
+	if err == nil || !strings.Contains(err.Error(), "operator-index-ocp-v4-99") {
+		t.Errorf("expected an error naming the unexpected component, got %v", err)
+	}
+}
+
 func TestShortSHA(t *testing.T) {
 	if got := shortSHA(fbcTestCommit); got != "0123456" {
 		t.Errorf("expected %q, got %q", "0123456", got)

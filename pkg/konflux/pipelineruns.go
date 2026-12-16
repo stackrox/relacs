@@ -25,16 +25,17 @@ func ListPipelineRuns(ctx context.Context, c *client.Client, opts ListPipelineRu
 	if err != nil {
 		return nil, fmt.Errorf("failed to resolve commit: %w", err)
 	}
-
-	labels := getLabelsForPipelineRuns(opts.Org, opts.Repo, commitInfo.SHA)
-	pipelineRuns, err := c.GetKonflux().GetPipelineRuns(ctx, labels)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get pipeline runs: %w", err)
-	}
+	commit := commitInfo.SHA
 
 	// With a tag, return only runs for that tag, including retest/test tag:<tag> comments.
 	// With a commit, return only pipelineruns that didn't run for a tag,
 	// unless IncludeTaggedRuns is set.
+	includeTagged := opts.Tag != "" || opts.IncludeTaggedRuns
+	pipelineRuns, err := listPipelineRunsForCommit(ctx, c, commit, opts.Org, opts.Repo, includeTagged)
+	if err != nil {
+		return nil, err
+	}
+
 	if opts.Tag != "" {
 		filteredPLRs := []kflx.PipelineRun{}
 		for _, plr := range pipelineRuns {
@@ -43,7 +44,20 @@ func ListPipelineRuns(ctx context.Context, c *client.Client, opts ListPipelineRu
 			}
 		}
 		pipelineRuns = filteredPLRs
-	} else if !opts.IncludeTaggedRuns {
+	}
+	return pipelineRuns, nil
+}
+
+// listPipelineRunsForCommit returns the pipeline runs for a resolved commit,
+// oldest first, excluding tagged runs unless includeTagged is set.
+func listPipelineRunsForCommit(ctx context.Context, c *client.Client, commit, org, repo string, includeTagged bool) ([]kflx.PipelineRun, error) {
+	labels := getLabelsForPipelineRuns(org, repo, commit)
+	pipelineRuns, err := c.GetKonflux().GetPipelineRuns(ctx, labels)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get pipeline runs: %w", err)
+	}
+
+	if !includeTagged {
 		filteredPLRs := []kflx.PipelineRun{}
 		for _, plr := range pipelineRuns {
 			if !strings.HasPrefix(plr.Metadata.Annotations["pipelinesascode.tekton.dev/branch"], "refs/tags/") {
@@ -57,6 +71,20 @@ func ListPipelineRuns(ctx context.Context, c *client.Client, opts ListPipelineRu
 		return pipelineRuns[i].Metadata.CreationTimestamp.Before(*pipelineRuns[j].Metadata.CreationTimestamp)
 	})
 	return pipelineRuns, nil
+}
+
+// LatestPipelineRunsPerComponent returns the newest pipeline run per
+// component, keyed by the appstudio.openshift.io/component label.
+func LatestPipelineRunsPerComponent(pipelineRuns []kflx.PipelineRun) map[string]kflx.PipelineRun {
+	latest := make(map[string]kflx.PipelineRun)
+	for _, plr := range pipelineRuns {
+		component := plr.Metadata.Labels["appstudio.openshift.io/component"]
+		existing, ok := latest[component]
+		if !ok || plr.Metadata.CreationTimestamp.After(*existing.Metadata.CreationTimestamp) {
+			latest[component] = plr
+		}
+	}
+	return latest
 }
 
 func getLabelsForPipelineRuns(org, repo, commit string) []string {
