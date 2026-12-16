@@ -72,6 +72,9 @@ func TestRenderFbcRelease(t *testing.T) {
 	if release.Metadata.Labels[KonfluxAuthorLabel] != "tmartens" {
 		t.Errorf("expected author label %q, got %q", "tmartens", release.Metadata.Labels[KonfluxAuthorLabel])
 	}
+	if got := release.Metadata.Labels[ACSReleaseCommitLabel]; got != fbcTestCommit {
+		t.Errorf("expected commit label %q, got %q", fbcTestCommit, got)
+	}
 	if release.Metadata.Annotations[AuthorAnnotation] != "tmartens" {
 		t.Errorf("expected author annotation %q, got %q", "tmartens", release.Metadata.Annotations[AuthorAnnotation])
 	}
@@ -121,6 +124,7 @@ func TestRenderFbcReleaseYAML(t *testing.T) {
 		"  name: acs-fbc-stage-v4-14-0123456",
 		"  namespace: " + config.KonfluxTenant,
 		"    release.appstudio.openshift.io/author: tmartens",
+		"    " + ACSReleaseCommitLabel + ": " + fbcTestCommit,
 		"    " + AuthorAnnotation + ": tmartens",
 		"    " + GeneratedTimestampAnnotation + ": \"2026-12-16T09:30:00Z\"",
 		"    " + VersionAnnotation + ":",
