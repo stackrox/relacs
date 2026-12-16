@@ -3,6 +3,7 @@ package config
 const (
 	GitHubOrganization        = "stackrox"
 	MainGitHubRepository      = "stackrox"
+	OperatorIndexRepository   = "operator-index"
 	KonfluxTenant             = "rh-acs-tenant"
 	KonfluxApplicationPrefix  = "acs"
 	KonfluxHost               = "konflux-ui.apps.stone-prd-rh01.pg1f.p1.openshiftapps.com"
