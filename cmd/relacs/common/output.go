@@ -76,8 +76,24 @@ func WriteMultiDocYAML(path string, docs MultiDocYAML) error {
 	return f.Close()
 }
 
+// RawOutput is printed verbatim, regardless of the requested output format.
+// Commands return it for output modes they render themselves, e.g. -o query
+// printing the raw JQL string.
+type RawOutput string
+
+// NoOutput suppresses rendering entirely. Commands return it for output modes
+// that already performed their side effect, e.g. -o browser.
+type NoOutput struct{}
+
 // FormatOutput formats the output based on the specified format
 func FormatOutput(format string, output any) error {
+	switch out := output.(type) {
+	case RawOutput:
+		fmt.Println(strings.TrimRight(string(out), "\r\n"))
+		return nil
+	case NoOutput:
+		return nil
+	}
 	switch format {
 	case "json":
 		encoder := json.NewEncoder(os.Stdout)

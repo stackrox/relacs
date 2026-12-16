@@ -86,3 +86,42 @@ func TestWriteMultiDocYAMLCreateError(t *testing.T) {
 		t.Error("expected an error when the file cannot be created")
 	}
 }
+
+func TestFormatOutput_RejectsCommandSpecificFormats(t *testing.T) {
+	// The query and browser output modes belong to individual commands; the
+	// common renderer must reject them so they are not available elsewhere.
+	for _, format := range []string{"query", "browser", "wat"} {
+		if err := FormatOutput(format, "some output"); err == nil {
+			t.Errorf("expected an error for format %q", format)
+		}
+	}
+}
+
+func TestFormatOutput_RawOutput(t *testing.T) {
+	var execErr error
+	stdout := captureStdout(t, func() {
+		// RawOutput is printed verbatim regardless of the requested format.
+		execErr = FormatOutput("json", RawOutput("project = ROX"))
+	})
+
+	if execErr != nil {
+		t.Fatalf("expected no error, got %v", execErr)
+	}
+	if stdout != "project = ROX\n" {
+		t.Errorf("unexpected stdout output: %q", stdout)
+	}
+}
+
+func TestFormatOutput_NoOutput(t *testing.T) {
+	var execErr error
+	stdout := captureStdout(t, func() {
+		execErr = FormatOutput("yaml", NoOutput{})
+	})
+
+	if execErr != nil {
+		t.Fatalf("expected no error, got %v", execErr)
+	}
+	if stdout != "" {
+		t.Errorf("expected no output on stdout, got %q", stdout)
+	}
+}

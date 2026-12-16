@@ -9,6 +9,7 @@ type Issue struct {
 // Fields represents Jira issue fields
 type Fields struct {
 	IssueType     IssueType      `json:"issuetype"`
+	Summary       string         `json:"summary"`
 	CVEId         string         `json:"customfield_10667"` // "CVE ID" field (config.JiraCVEIDField)
 	ComponentName string         `json:"customfield_10669"` // "Downstream Component Name" field (config.JiraComponentNameField)
 	Severity      SeverityOption `json:"customfield_10840"` // "Severity" field (config.JiraSeverityField)
@@ -53,12 +54,11 @@ type IssueType struct {
 	Name string `json:"name"`
 }
 
-// SearchResponse represents Jira search API response
+// SearchResponse represents the Jira enhanced search API response
 type SearchResponse struct {
-	Issues     []Issue `json:"issues"`
-	Total      int     `json:"total"`
-	StartAt    int     `json:"startAt"`
-	MaxResults int     `json:"maxResults"`
+	Issues        []Issue `json:"issues"`
+	NextPageToken string  `json:"nextPageToken"`
+	IsLast        bool    `json:"isLast"`
 }
 
 // CVE represents a CVE with component information
