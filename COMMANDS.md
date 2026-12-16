@@ -29,7 +29,8 @@ Commands for interacting with Konflux build system
 | get-released-operator-bundle-image | Get the operator bundle image for a given release |
 | list-conforma-runs | List the Conforma pipeline runs triggered by a given Git tag, supports all Conforma scenarios |
 | list-conforma-violations | List the Conforma violations for a given Git tag, supports all Conforma scenarios |
-| list-pipelineruns-for-tag | List the pipeline runs for a given Git tag |
+| list-pipelineruns | List the pipeline runs for a given Git tag or commit |
+| list-pipelineruns-for-tag | List the pipeline runs for a given Git tag (deprecated: use list-pipelineruns) |
 | list-releases | List Konflux releases by commit SHA or tag |
 | prepare-stage-cdn-release | Prepare a Release CR for CDN binary publishing to stage |
 | prepare-stage-release | Prepare a given Konflux stage release |

@@ -12,19 +12,19 @@ var KonfluxCmd = &cobra.Command{
 }
 
 func init() {
-	// Subcommands will be added here
 	KonfluxCmd.AddCommand(getCustomSnapshotCmd)
-	KonfluxCmd.AddCommand(listConformaRunsCmd)
 	KonfluxCmd.AddCommand(getOperatorBundleImageCmd)
 	KonfluxCmd.AddCommand(getOperatorIndexImageCmd)
 	KonfluxCmd.AddCommand(getReleaseCmd)
 	KonfluxCmd.AddCommand(getReleasedOperatorBundleImageCmd)
+	KonfluxCmd.AddCommand(listConformaRunsCmd)
 	KonfluxCmd.AddCommand(listConformaViolationsCmd)
-	KonfluxCmd.AddCommand(listReleasesCmd)
+	KonfluxCmd.AddCommand(listPipelineRunsCmd)
 	KonfluxCmd.AddCommand(listPipelineRunsForTagCmd)
+	KonfluxCmd.AddCommand(listReleasesCmd)
 	// TODO ROX-37182: consider merging the prepare-stage-release and prepare-stage-cdn-release commands
-	KonfluxCmd.AddCommand(prepareStageReleaseCmd)
 	KonfluxCmd.AddCommand(prepareStageCdnReleaseCmd)
-	KonfluxCmd.AddCommand(promoteReleaseToProdCmd)
+	KonfluxCmd.AddCommand(prepareStageReleaseCmd)
 	KonfluxCmd.AddCommand(promoteCdnReleaseToProdCmd)
+	KonfluxCmd.AddCommand(promoteReleaseToProdCmd)
 }

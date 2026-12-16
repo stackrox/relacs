@@ -5,39 +5,61 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strings"
 
 	"github.com/stackrox/relacs/pkg/client"
 	kflx "github.com/stackrox/relacs/pkg/client/konflux"
 	"github.com/stackrox/relacs/pkg/github"
 )
 
-func ListPipelineRunsForTag(ctx context.Context, c *client.Client, org, repo, tag string) ([]kflx.PipelineRun, error) {
-	commit, err := github.GetCommitForTag(ctx, c, org, repo, tag)
+type ListPipelineRunsOptions struct {
+	Commit            string
+	Tag               string
+	IncludeTaggedRuns bool
+	Org               string
+	Repo              string
+}
+
+func ListPipelineRuns(ctx context.Context, c *client.Client, opts ListPipelineRunsOptions) ([]kflx.PipelineRun, error) {
+	commitInfo, err := github.GetCommitForTagOrCommit(ctx, c, opts.Org, opts.Repo, opts.Tag, opts.Commit)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get commit for tag: %w", err)
+		return nil, fmt.Errorf("failed to resolve commit: %w", err)
 	}
 
-	labels := getLabelsForPipelineRunsForTag(org, repo, commit.SHA)
+	labels := getLabelsForPipelineRuns(opts.Org, opts.Repo, commitInfo.SHA)
 	pipelineRuns, err := c.GetKonflux().GetPipelineRuns(ctx, labels)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get pipeline runs: %w", err)
 	}
 
-	// Filter the pipeline runs to only ones for the given tag, including retest/test tag:<tag> comments
-	filteredPLRs := []kflx.PipelineRun{}
-	for _, plr := range pipelineRuns {
-		if plr.Metadata.Annotations["pipelinesascode.tekton.dev/branch"] == "refs/tags/"+tag {
-			filteredPLRs = append(filteredPLRs, plr)
+	// With a tag, return only runs for that tag, including retest/test tag:<tag> comments.
+	// With a commit, return only pipelineruns that didn't run for a tag,
+	// unless IncludeTaggedRuns is set.
+	if opts.Tag != "" {
+		filteredPLRs := []kflx.PipelineRun{}
+		for _, plr := range pipelineRuns {
+			if plr.Metadata.Annotations["pipelinesascode.tekton.dev/branch"] == "refs/tags/"+opts.Tag {
+				filteredPLRs = append(filteredPLRs, plr)
+			}
 		}
+		pipelineRuns = filteredPLRs
+	} else if !opts.IncludeTaggedRuns {
+		filteredPLRs := []kflx.PipelineRun{}
+		for _, plr := range pipelineRuns {
+			if !strings.HasPrefix(plr.Metadata.Annotations["pipelinesascode.tekton.dev/branch"], "refs/tags/") {
+				filteredPLRs = append(filteredPLRs, plr)
+			}
+		}
+		pipelineRuns = filteredPLRs
 	}
 
-	sort.Slice(filteredPLRs, func(i, j int) bool {
-		return filteredPLRs[i].Metadata.CreationTimestamp.Before(*filteredPLRs[j].Metadata.CreationTimestamp)
+	sort.Slice(pipelineRuns, func(i, j int) bool {
+		return pipelineRuns[i].Metadata.CreationTimestamp.Before(*pipelineRuns[j].Metadata.CreationTimestamp)
 	})
-	return filteredPLRs, nil
+	return pipelineRuns, nil
 }
 
-func getLabelsForPipelineRunsForTag(org, repo, commit string) []string {
+func getLabelsForPipelineRuns(org, repo, commit string) []string {
 	return []string{
 		"pipelinesascode.tekton.dev/sha=" + commit,
 		"pipelinesascode.tekton.dev/url-org=" + org,
@@ -56,7 +78,7 @@ func GetOperatorIndexImage(ctx context.Context, c *client.Client, org, repo, tag
 		return OperatorIndexImage{}, fmt.Errorf("failed to get commit for tag: %w", err)
 	}
 
-	labels := append(getLabelsForPipelineRunsForTag(org, repo, commit.SHA),
+	labels := append(getLabelsForPipelineRuns(org, repo, commit.SHA),
 		"tekton.dev/pipeline=operator-index-on-push",
 	)
 	plrs, err := c.GetKonflux().GetPipelineRuns(ctx, labels)

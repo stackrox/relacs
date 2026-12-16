@@ -33,14 +33,11 @@ type ListReleasesOptions struct {
 }
 
 func ListReleases(ctx context.Context, c *client.Client, opts ListReleasesOptions) ([]ReleaseResult, error) {
-	commit := opts.Commit
-	if opts.Tag != "" {
-		commitObj, err := github.GetCommitForTag(ctx, c, opts.Org, opts.Repo, opts.Tag)
-		if err != nil {
-			return nil, fmt.Errorf("failed to get commit for tag: %w", err)
-		}
-		commit = commitObj.SHA
+	commitInfo, err := github.GetCommitForTagOrCommit(ctx, c, opts.Org, opts.Repo, opts.Tag, opts.Commit)
+	if err != nil {
+		return nil, fmt.Errorf("failed to resolve commit: %w", err)
 	}
+	commit := commitInfo.SHA
 
 	labels := []string{
 		fmt.Sprintf("pac.test.appstudio.openshift.io/sha=%s", commit),
