@@ -490,7 +490,11 @@ func FetchTagData(ctx context.Context, c *client.Client, repo, tag string) TagDa
 	go func() {
 		defer wg.Done()
 		var err error
-		plrs, err = konflux.ListPipelineRunsForTag(ctx, c, org, repo, tag)
+		plrs, err = konflux.ListPipelineRuns(ctx, c, konflux.ListPipelineRunsOptions{
+			Tag:  tag,
+			Org:  org,
+			Repo: repo,
+		})
 		if err != nil {
 			addError(fmt.Sprintf("Failed to list pipeline runs: %v", err))
 			mu.Lock()
