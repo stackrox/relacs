@@ -12,6 +12,7 @@ var KonfluxCmd = &cobra.Command{
 }
 
 func init() {
+	KonfluxCmd.AddCommand(generateFbcReleasesCmd)
 	KonfluxCmd.AddCommand(getCustomSnapshotCmd)
 	KonfluxCmd.AddCommand(getOperatorBundleImageCmd)
 	KonfluxCmd.AddCommand(getOperatorIndexImageCmd)
