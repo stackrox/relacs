@@ -506,7 +506,12 @@ func FetchTagData(ctx context.Context, c *client.Client, repo, tag string) TagDa
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		result, violErr := konflux.ListConformaViolations(ctx, c, org, repo, tag, konflux.ConformaScenarioDev)
+		result, violErr := konflux.ListConformaViolations(ctx, c, konflux.ConformaViolationsOptions{
+			Org:      org,
+			Repo:     repo,
+			Tag:      tag,
+			Scenario: konflux.ConformaScenarioDev,
+		})
 		if violErr != nil {
 			addError(fmt.Sprintf("Failed to list conforma violations: %v", violErr))
 			mu.Lock()
@@ -524,7 +529,12 @@ func FetchTagData(ctx context.Context, c *client.Client, repo, tag string) TagDa
 
 		go func() {
 			defer wg.Done()
-			result, violErr := konflux.ListConformaViolations(ctx, c, org, repo, tag, konflux.ConformaScenarioProdLike)
+			result, violErr := konflux.ListConformaViolations(ctx, c, konflux.ConformaViolationsOptions{
+				Org:      org,
+				Repo:     repo,
+				Tag:      tag,
+				Scenario: konflux.ConformaScenarioProdLike,
+			})
 			if violErr != nil {
 				addError(fmt.Sprintf("Failed to list conforma release preview violations: %v", violErr))
 				mu.Lock()
@@ -540,7 +550,11 @@ func FetchTagData(ctx context.Context, c *client.Client, repo, tag string) TagDa
 		go func() {
 			defer wg.Done()
 			var err error
-			indexImg, err = konflux.GetOperatorIndexImage(ctx, c, org, repo, tag)
+			indexImg, err = konflux.GetOperatorIndexImage(ctx, c, konflux.GetOperatorIndexImageOptions{
+				Org:  org,
+				Repo: repo,
+				Tag:  tag,
+			})
 			if err != nil {
 				addError(fmt.Sprintf("Failed to get operator index image: %v", err))
 			}
@@ -549,7 +563,12 @@ func FetchTagData(ctx context.Context, c *client.Client, repo, tag string) TagDa
 		go func() {
 			defer wg.Done()
 			var err error
-			snap, err = konflux.GetCustomSnapshot(ctx, c, appPrefix, org, repo, tag)
+			snap, err = konflux.GetCustomSnapshot(ctx, c, konflux.GetCustomSnapshotOptions{
+				ApplicationPrefix: appPrefix,
+				Org:               org,
+				Repo:              repo,
+				Tag:               tag,
+			})
 			if err != nil {
 				addError(fmt.Sprintf("Failed to get custom snapshot: %v", err))
 			}
@@ -574,7 +593,7 @@ func FetchTagData(ctx context.Context, c *client.Client, repo, tag string) TagDa
 			data.SnapshotURL = snapshotURL
 		}
 
-		bundleImage, err := snap.GetOperatorBundleImage(tag)
+		bundleImage, err := snap.GetOperatorBundleImage()
 		if err != nil {
 			addError(fmt.Sprintf("Failed to get operator bundle image: %v", err))
 		} else {
