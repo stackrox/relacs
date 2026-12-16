@@ -12,11 +12,15 @@ import (
 )
 
 const (
-	generateFbcTestSHA         = "0123456789abcdef0123456789abcdef01234567"
-	generateFbcTestOrg         = "stackrox"
-	generateFbcTestRepo        = "operator-index"
-	generateFbcTestAuthor      = "test-user"
+	generateFbcTestSHA    = "0123456789abcdef0123456789abcdef01234567"
+	generateFbcTestOrg    = "stackrox"
+	generateFbcTestRepo   = "operator-index"
+	generateFbcTestAuthor = "test-user"
+
 	generateFbcTestSnapshotSHA = "pac.test.appstudio.openshift.io/sha=" + generateFbcTestSHA
+	generateFbcTestPLRLabels   = "pipelinesascode.tekton.dev/sha=" + generateFbcTestSHA +
+		",pipelinesascode.tekton.dev/url-org=" + generateFbcTestOrg +
+		",pipelinesascode.tekton.dev/url-repository=" + generateFbcTestRepo
 )
 
 func TestGenerateFbcReleasesTestSuite(t *testing.T) {
@@ -66,6 +70,34 @@ func fbcComponentJSON(name string) map[string]interface{} {
 	}
 }
 
+func fbcPipelineRunJSON(name, component, conditionStatus, created string) map[string]interface{} {
+	return map[string]interface{}{
+		"metadata": map[string]interface{}{
+			"name":              name,
+			"uid":               "uid-" + name,
+			"creationTimestamp": created,
+			"labels": map[string]interface{}{
+				"appstudio.openshift.io/component": component,
+			},
+		},
+		"status": map[string]interface{}{
+			"conditions": []map[string]interface{}{{
+				"type":   "Succeeded",
+				"status": conditionStatus,
+			}},
+		},
+	}
+}
+
+// succeededFbcPipelineRuns returns one succeeded pipeline run JSON per component.
+func succeededFbcPipelineRuns(components ...string) []map[string]interface{} {
+	runs := make([]map[string]interface{}, 0, len(components))
+	for _, component := range components {
+		runs = append(runs, fbcPipelineRunJSON(component+"-on-push-abcde", component, "True", "2026-12-15T10:00:00Z"))
+	}
+	return runs
+}
+
 func (s *GenerateFbcReleasesTestSuite) mockComponents(names []string) {
 	items := make([]map[string]interface{}, 0, len(names))
 	for _, name := range names {
@@ -82,6 +114,12 @@ func (s *GenerateFbcReleasesTestSuite) mockSnapshots(labels string, snapshots ..
 	helpers.MockKubearchiveSnapshots(labels, response)
 }
 
+func (s *GenerateFbcReleasesTestSuite) mockPipelineRuns(runs ...map[string]interface{}) {
+	response := map[string]interface{}{"items": runs}
+	helpers.MockK8sPipelineRuns(generateFbcTestPLRLabels, response)
+	helpers.MockKubearchivePipelineRuns(generateFbcTestPLRLabels, response)
+}
+
 func (s *GenerateFbcReleasesTestSuite) generateFbcReleases(opts relacskonflux.GenerateFbcReleasesOptions) ([]relacskonflux.FbcRelease, error) {
 	testClient, err := helpers.SetupTestClient()
 	s.Require().NoError(err)
@@ -91,6 +129,7 @@ func (s *GenerateFbcReleasesTestSuite) generateFbcReleases(opts relacskonflux.Ge
 func (s *GenerateFbcReleasesTestSuite) TestGenerateFbcReleases_Stage() {
 	helpers.MockGitCommitBySHA(generateFbcTestOrg, generateFbcTestRepo, generateFbcTestSHA, generateFbcTestSHA)
 	s.mockComponents([]string{"operator-index-ocp-v4-14", "operator-index-ocp-v4-15", "some-other-component"})
+	s.mockPipelineRuns(succeededFbcPipelineRuns("operator-index-ocp-v4-14", "operator-index-ocp-v4-15")...)
 	s.mockSnapshots(generateFbcTestSnapshotSHA,
 		fbcSnapshotJSON("operator-index-ocp-v4-14-snapshot-abcde", "operator-index-ocp-v4-14"),
 		fbcSnapshotJSON("operator-index-ocp-v4-15-snapshot-fghij", "operator-index-ocp-v4-15"),
@@ -124,6 +163,7 @@ func (s *GenerateFbcReleasesTestSuite) TestGenerateFbcReleases_ProdOnMaster() {
 	helpers.MockGitCommitBySHA(generateFbcTestOrg, generateFbcTestRepo, generateFbcTestSHA, generateFbcTestSHA)
 	helpers.MockCompareCommits(generateFbcTestOrg, generateFbcTestRepo, "master", generateFbcTestSHA, "behind")
 	s.mockComponents([]string{"operator-index-ocp-v4-14"})
+	s.mockPipelineRuns(succeededFbcPipelineRuns("operator-index-ocp-v4-14")...)
 	s.mockSnapshots(generateFbcTestSnapshotSHA,
 		fbcSnapshotJSON("operator-index-ocp-v4-14-snapshot-abcde", "operator-index-ocp-v4-14"),
 	)
@@ -162,6 +202,7 @@ func (s *GenerateFbcReleasesTestSuite) TestGenerateFbcReleases_ProdNotOnMaster()
 func (s *GenerateFbcReleasesTestSuite) TestGenerateFbcReleases_MissingSnapshot() {
 	helpers.MockGitCommitBySHA(generateFbcTestOrg, generateFbcTestRepo, generateFbcTestSHA, generateFbcTestSHA)
 	s.mockComponents([]string{"operator-index-ocp-v4-14", "operator-index-ocp-v4-15"})
+	s.mockPipelineRuns(succeededFbcPipelineRuns("operator-index-ocp-v4-14", "operator-index-ocp-v4-15")...)
 	s.mockSnapshots(generateFbcTestSnapshotSHA,
 		fbcSnapshotJSON("operator-index-ocp-v4-14-snapshot-abcde", "operator-index-ocp-v4-14"),
 	)
@@ -180,6 +221,7 @@ func (s *GenerateFbcReleasesTestSuite) TestGenerateFbcReleases_MissingSnapshot()
 func (s *GenerateFbcReleasesTestSuite) TestGenerateFbcReleases_ExcludesSnapshotCopies() {
 	helpers.MockGitCommitBySHA(generateFbcTestOrg, generateFbcTestRepo, generateFbcTestSHA, generateFbcTestSHA)
 	s.mockComponents([]string{"operator-index-ocp-v4-14"})
+	s.mockPipelineRuns(succeededFbcPipelineRuns("operator-index-ocp-v4-14")...)
 	original := fbcSnapshotJSON("operator-index-ocp-v4-14-snapshot-original", "operator-index-ocp-v4-14")
 	copySnapshot := fbcSnapshotJSON("operator-index-ocp-v4-14-snapshot-copy", "operator-index-ocp-v4-14")
 	copySnapshot["metadata"].(map[string]interface{})["annotations"] = map[string]interface{}{
@@ -228,6 +270,7 @@ func (s *GenerateFbcReleasesTestSuite) TestGenerateFbcReleases_CommitNotFullLeng
 func (s *GenerateFbcReleasesTestSuite) TestGenerateFbcReleases_IgnoresArchivedComponents() {
 	helpers.MockGitCommitBySHA(generateFbcTestOrg, generateFbcTestRepo, generateFbcTestSHA, generateFbcTestSHA)
 	s.mockComponents([]string{"operator-index-ocp-v4-14"})
+	s.mockPipelineRuns(succeededFbcPipelineRuns("operator-index-ocp-v4-14")...)
 	helpers.MockQueryResources(config.KubearchiveAPIURL, "appstudio.redhat.com", "v1alpha1", "components", config.KonfluxTenant, "", map[string]interface{}{
 		"items": []map[string]interface{}{fbcComponentJSON("operator-index-ocp-v4-99")},
 	})
@@ -266,6 +309,7 @@ func (s *GenerateFbcReleasesTestSuite) TestGenerateFbcReleases_ComponentsQueryFa
 func (s *GenerateFbcReleasesTestSuite) TestGenerateFbcReleases_UnexpectedSnapshot() {
 	helpers.MockGitCommitBySHA(generateFbcTestOrg, generateFbcTestRepo, generateFbcTestSHA, generateFbcTestSHA)
 	s.mockComponents([]string{"operator-index-ocp-v4-14"})
+	s.mockPipelineRuns(succeededFbcPipelineRuns("operator-index-ocp-v4-14")...)
 	s.mockSnapshots(generateFbcTestSnapshotSHA,
 		fbcSnapshotJSON("operator-index-ocp-v4-14-snapshot-abcde", "operator-index-ocp-v4-14"),
 		fbcSnapshotJSON("operator-index-ocp-v4-99-snapshot-xyz", "operator-index-ocp-v4-99"),
@@ -280,4 +324,60 @@ func (s *GenerateFbcReleasesTestSuite) TestGenerateFbcReleases_UnexpectedSnapsho
 
 	s.Require().Error(err)
 	s.Contains(err.Error(), "operator-index-ocp-v4-99")
+}
+
+func (s *GenerateFbcReleasesTestSuite) TestGenerateFbcReleases_NewestPipelineRunFailed() {
+	helpers.MockGitCommitBySHA(generateFbcTestOrg, generateFbcTestRepo, generateFbcTestSHA, generateFbcTestSHA)
+	s.mockComponents([]string{"operator-index-ocp-v4-14"})
+	// The newest run failed, even though an older run succeeded.
+	s.mockPipelineRuns(
+		fbcPipelineRunJSON("operator-index-ocp-v4-14-on-push-first", "operator-index-ocp-v4-14", "True", "2026-12-15T10:00:00Z"),
+		fbcPipelineRunJSON("operator-index-ocp-v4-14-on-push-second", "operator-index-ocp-v4-14", "False", "2026-12-15T12:00:00Z"),
+	)
+
+	_, err := s.generateFbcReleases(relacskonflux.GenerateFbcReleasesOptions{
+		Environment: "stage",
+		Commit:      generateFbcTestSHA,
+		Org:         generateFbcTestOrg,
+		Repo:        generateFbcTestRepo,
+	})
+
+	s.Require().Error(err)
+	s.Contains(err.Error(), "the newest pipeline run did not succeed")
+	s.Contains(err.Error(), "operator-index-ocp-v4-14 (failed)")
+}
+
+func (s *GenerateFbcReleasesTestSuite) TestGenerateFbcReleases_PipelineInProgress() {
+	helpers.MockGitCommitBySHA(generateFbcTestOrg, generateFbcTestRepo, generateFbcTestSHA, generateFbcTestSHA)
+	s.mockComponents([]string{"operator-index-ocp-v4-14"})
+	s.mockPipelineRuns(
+		fbcPipelineRunJSON("operator-index-ocp-v4-14-on-push-abcde", "operator-index-ocp-v4-14", "Unknown", "2026-12-15T10:00:00Z"),
+	)
+
+	_, err := s.generateFbcReleases(relacskonflux.GenerateFbcReleasesOptions{
+		Environment: "stage",
+		Commit:      generateFbcTestSHA,
+		Org:         generateFbcTestOrg,
+		Repo:        generateFbcTestRepo,
+	})
+
+	s.Require().Error(err)
+	s.Contains(err.Error(), "operator-index-ocp-v4-14 (in-progress)")
+}
+
+func (s *GenerateFbcReleasesTestSuite) TestGenerateFbcReleases_MissingPipelineRun() {
+	helpers.MockGitCommitBySHA(generateFbcTestOrg, generateFbcTestRepo, generateFbcTestSHA, generateFbcTestSHA)
+	s.mockComponents([]string{"operator-index-ocp-v4-14", "operator-index-ocp-v4-15"})
+	s.mockPipelineRuns(succeededFbcPipelineRuns("operator-index-ocp-v4-14")...)
+
+	_, err := s.generateFbcReleases(relacskonflux.GenerateFbcReleasesOptions{
+		Environment: "stage",
+		Commit:      generateFbcTestSHA,
+		Org:         generateFbcTestOrg,
+		Repo:        generateFbcTestRepo,
+	})
+
+	s.Require().Error(err)
+	s.Contains(err.Error(), "no pipeline run found")
+	s.Contains(err.Error(), "operator-index-ocp-v4-15")
 }

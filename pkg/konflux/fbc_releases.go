@@ -3,6 +3,7 @@ package konflux
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -61,12 +62,12 @@ func GenerateFbcReleases(ctx context.Context, c *client.Client, opts GenerateFbc
 	commit := commitInfo.SHA
 
 	if opts.Environment == "prod" {
-		onMaster, err := github.IsCommitOnBranch(ctx, c, opts.Org, opts.Repo, "master", commit)
+		onDefaultBranch, err := github.IsCommitOnBranch(ctx, c, opts.Org, opts.Repo, config.OperatorIndexDefaultBranch, commit)
 		if err != nil {
-			return nil, fmt.Errorf("failed to check whether commit is on the master branch: %w", err)
+			return nil, fmt.Errorf("failed to check whether commit is on the %s branch: %w", config.OperatorIndexDefaultBranch, err)
 		}
-		if !onMaster {
-			return nil, fmt.Errorf("commit %s is not on the master branch of %s/%s, but prod releases must target a master commit", commit, opts.Org, opts.Repo)
+		if !onDefaultBranch {
+			return nil, fmt.Errorf("commit %s is not on the %s branch of %s/%s, but prod releases must target a %s commit", commit, config.OperatorIndexDefaultBranch, opts.Org, opts.Repo, config.OperatorIndexDefaultBranch)
 		}
 	}
 
@@ -82,6 +83,14 @@ func GenerateFbcReleases(ctx context.Context, c *client.Client, opts GenerateFbc
 	}
 	if len(fbcComponents) == 0 {
 		return nil, fmt.Errorf("no components with prefix %s found in namespace %s", FbcComponentPrefix, config.KonfluxTenant)
+	}
+
+	pipelineRuns, err := listPipelineRunsForCommit(ctx, c, commit, opts.Org, opts.Repo, false)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list pipeline runs: %w", err)
+	}
+	if err := validateFbcPipelineRuns(fbcComponents, LatestPipelineRunsPerComponent(operatorIndexPipelineRuns(pipelineRuns))); err != nil {
+		return nil, err
 	}
 
 	snapshots, err := c.GetKonflux().GetSnapshots(ctx, []string{fmt.Sprintf("%s=%s", commitLabel, commit)})
@@ -153,14 +162,48 @@ func getFbcComponent(snapshot kflx.Snapshot) (string, error) {
 	return component, nil
 }
 
+// validateFbcPipelineRuns ensures every operator-index component has exactly
+// one newest pipeline run for the commit, and that it succeeded.
+func validateFbcPipelineRuns(components []string, latestPerComponent map[string]kflx.PipelineRun) error {
+	var missing []string
+	var notSucceeded []string
+	for _, component := range components {
+		plr, ok := latestPerComponent[component]
+		if !ok {
+			missing = append(missing, component)
+			continue
+		}
+		if state := pipelineRunState(plr); state != "succeeded" {
+			notSucceeded = append(notSucceeded, fmt.Sprintf("%s (%s)", component, state))
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("no pipeline run found for component(s) %s", strings.Join(sortedStrings(missing), ", "))
+	}
+	if len(notSucceeded) > 0 {
+		return fmt.Errorf("the newest pipeline run did not succeed for component(s) %s", strings.Join(sortedStrings(notSucceeded), ", "))
+	}
+
+	var unexpected []string
+	for component := range latestPerComponent {
+		if !slices.Contains(components, component) {
+			unexpected = append(unexpected, component)
+		}
+	}
+	if len(unexpected) > 0 {
+		return fmt.Errorf("pipeline runs found for component(s) %s without a matching component in the cluster", strings.Join(sortedStrings(unexpected), ", "))
+	}
+	return nil
+}
+
+func sortedStrings(names []string) []string {
+	sort.Strings(names)
+	return names
+}
+
 // validateFbcSnapshots ensures the selected snapshots form a complete,
 // one-to-one match with the operator-index components in the cluster.
 func validateFbcSnapshots(components []string, selected map[string]kflx.Snapshot) error {
-	sorted := func(names []string) []string {
-		sort.Strings(names)
-		return names
-	}
-
 	var missing []string
 	for _, component := range components {
 		if _, ok := selected[component]; !ok {
@@ -168,24 +211,17 @@ func validateFbcSnapshots(components []string, selected map[string]kflx.Snapshot
 		}
 	}
 	if len(missing) > 0 {
-		return fmt.Errorf("no snapshot found for component(s) %s: the pipelines for commit may not have finished running", strings.Join(sorted(missing), ", "))
+		return fmt.Errorf("no snapshot found for component(s) %s: the pipelines for commit may not have finished running", strings.Join(sortedStrings(missing), ", "))
 	}
 
 	var unexpected []string
 	for component := range selected {
-		found := false
-		for _, c := range components {
-			if c == component {
-				found = true
-				break
-			}
-		}
-		if !found {
+		if !slices.Contains(components, component) {
 			unexpected = append(unexpected, component)
 		}
 	}
 	if len(unexpected) > 0 {
-		return fmt.Errorf("snapshots found for component(s) %s without a matching component in the cluster", strings.Join(sorted(unexpected), ", "))
+		return fmt.Errorf("snapshots found for component(s) %s without a matching component in the cluster", strings.Join(sortedStrings(unexpected), ", "))
 	}
 	return nil
 }
