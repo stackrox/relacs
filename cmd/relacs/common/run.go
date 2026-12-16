@@ -2,6 +2,7 @@ package common
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/spf13/cobra"
 	"github.com/stackrox/relacs/pkg/client"
@@ -19,6 +20,14 @@ type PartialResultError struct {
 func (e *PartialResultError) Error() string { return e.Err.Error() }
 func (e *PartialResultError) Unwrap() error { return e.Err }
 
+// FileOutput directs RunCommand to write the documents to the given file
+// instead of printing them: when a command returns FileOutput, all other
+// output methods are suppressed.
+type FileOutput struct {
+	Path string
+	Docs MultiDocYAML
+}
+
 func RunCommand(run RunCommandFunc) func(cmd *cobra.Command, args []string) error {
 	return func(cmd *cobra.Command, args []string) error {
 		// Silence usage for errors that occur during command execution.
@@ -34,8 +43,9 @@ func RunCommand(run RunCommandFunc) func(cmd *cobra.Command, args []string) erro
 		c := client.NewClient()
 
 		output, err := run(cmd, args, c)
+		_, isFileOutput := output.(FileOutput)
 		var partial *PartialResultError
-		if errors.As(err, &partial) && output != nil {
+		if errors.As(err, &partial) && output != nil && !isFileOutput {
 			// Render the partial output before returning the error so the
 			// command exits non-zero without losing what was collected.
 			if formatErr := FormatOutput(outputFormat, output); formatErr != nil {
@@ -44,6 +54,13 @@ func RunCommand(run RunCommandFunc) func(cmd *cobra.Command, args []string) erro
 		}
 		if err != nil {
 			return err
+		}
+
+		if fileOutput, ok := output.(FileOutput); ok {
+			if err := WriteMultiDocYAML(fileOutput.Path, fileOutput.Docs); err != nil {
+				return fmt.Errorf("failed to write output file: %w", err)
+			}
+			return nil
 		}
 
 		return FormatOutput(outputFormat, output)

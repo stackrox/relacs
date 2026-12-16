@@ -26,6 +26,7 @@ func init() {
 
 	// Default to YAML output for this command since it generates a Kubernetes CR
 	prepareStageReleaseCmd.Flags().StringP("output", "o", "yaml", "Output format (text|json|yaml)")
+	prepareStageReleaseCmd.Flags().String("output-file", "", "Write the generated Release CR to this file instead of printing it (optional)")
 
 	//nolint:errcheck
 	prepareStageReleaseCmd.MarkFlagRequired("tag")
@@ -38,6 +39,7 @@ func runPrepareStageRelease(cmd *cobra.Command, args []string, c *client.Client)
 	repo, _ := cmd.Flags().GetString("repo")
 	tag, _ := cmd.Flags().GetString("tag")
 	attempt, _ := cmd.Flags().GetInt("attempt")
+	outputFile, _ := cmd.Flags().GetString("output-file")
 
 	snapshot, err := konflux.GetCustomSnapshot(ctx, c, applicationPrefix, org, repo, tag)
 	if err != nil {
@@ -60,5 +62,8 @@ func runPrepareStageRelease(cmd *cobra.Command, args []string, c *client.Client)
 		return nil, fmt.Errorf("failed to render release: %w", err)
 	}
 
+	if outputFile != "" {
+		return common.FileOutput{Path: outputFile, Docs: common.MultiDocYAML{release}}, nil
+	}
 	return release, nil
 }

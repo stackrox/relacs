@@ -29,6 +29,7 @@ func init() {
 	promoteCdnReleaseToProdCmd.Flags().String("org", config.GitHubOrganization, "GitHub organization (optional)")
 	promoteCdnReleaseToProdCmd.Flags().String("repo", config.MainGitHubRepository, "GitHub repository (optional)")
 	promoteCdnReleaseToProdCmd.Flags().StringP("output", "o", "yaml", "Output format (text|json|yaml)")
+	promoteCdnReleaseToProdCmd.Flags().String("output-file", "", "Write the generated Release CRs to this file instead of printing them (optional)")
 
 	//nolint:errcheck
 	promoteCdnReleaseToProdCmd.MarkFlagRequired("file")
@@ -40,13 +41,22 @@ func runPromoteCdnReleaseToProd(cmd *cobra.Command, args []string, c *client.Cli
 	applicationPrefix, _ := cmd.Flags().GetString("application-prefix")
 	org, _ := cmd.Flags().GetString("org")
 	repo, _ := cmd.Flags().GetString("repo")
+	outputFile, _ := cmd.Flags().GetString("output-file")
 
 	stageReleases, err := parseCdnReleasesFromFile(filePath)
 	if err != nil {
 		return nil, err
 	}
 
-	return promoteCdnReleases(ctx, c, stageReleases, applicationPrefix, org, repo)
+	prodReleases, err := promoteCdnReleases(ctx, c, stageReleases, applicationPrefix, org, repo)
+	if err != nil {
+		return nil, err
+	}
+
+	if outputFile != "" {
+		return common.FileOutput{Path: outputFile, Docs: prodReleases}, nil
+	}
+	return prodReleases, nil
 }
 
 func parseCdnReleasesFromFile(filePath string) ([]kflx.CdnRelease, error) {
