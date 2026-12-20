@@ -13,6 +13,7 @@ import (
 	"github.com/stackrox/relacs/cmd/relacs/common"
 	"github.com/stackrox/relacs/pkg/client"
 	"github.com/stackrox/relacs/pkg/client/jira"
+	"github.com/stackrox/relacs/pkg/client/konflux"
 	"github.com/stackrox/relacs/pkg/config"
 	"github.com/stackrox/relacs/pkg/github"
 )
@@ -213,20 +214,34 @@ func validatePullRequest(cmd *cobra.Command, client *client.Client, org, repo st
 		return out, nil
 	}
 
-	// Skip checks for PRs by red-hat-konflux[bot]
+	// The merge window check applies to all PRs, including bot-authored ones.
+	productStream := konflux.ProductStream{Major: major, Minor: minor}
+	mergeWindowStatus, err := github.GetMergeWindowStatus(cmd.Context(), client, org, repo, productStream)
+	if err != nil {
+		if errors.Is(err, github.ErrInvalidMergeWindowFile) {
+			// Content problems are validation errors; everything else is environmental.
+			out.Errors = append(out.Errors, fmt.Sprintf("failed to get merge window status: %v", err))
+		} else {
+			return out, fmt.Errorf("failed to get merge window status: %w", err)
+		}
+	} else if mergeWindowStatus != "OPEN" {
+		out.Errors = append(out.Errors, fmt.Sprintf("merge window is %s (expected OPEN) for product stream %s", mergeWindowStatus, productStream))
+	}
+
+	// Skip the remaining checks for PRs by red-hat-konflux[bot]
 	if pr.GetUser().GetLogin() == konfluxBotUsername {
 		//nolint:errcheck
 		fmt.Fprintf(cmd.ErrOrStderr(), "%s: skipping release PR checks for %s\n", prRef(org, repo, pullRequestNumber), konfluxBotUsername)
-		out.Valid = true
+		out.Valid = len(out.Errors) == 0
 		return out, nil
 	}
 
-	// For rhacs-bot PRs with 'chore' prefix, print warning and skip checks
+	// For rhacs-bot PRs with 'chore' prefix, skip the remaining checks
 	prTitle := pr.GetTitle()
 	if pr.GetUser().GetLogin() == rhacsBotUsername && strings.HasPrefix(prTitle, "chore") {
 		//nolint:errcheck
 		fmt.Fprintf(cmd.ErrOrStderr(), "%s: skipping release PR checks for rhacs-bot PR with 'chore' prefix\n", prRef(org, repo, pullRequestNumber))
-		out.Valid = true
+		out.Valid = len(out.Errors) == 0
 		return out, nil
 	}
 

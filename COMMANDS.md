@@ -12,6 +12,8 @@ Commands for interacting with GitHub repositories, teams, and organizations.
 | check-release-pr | Check if a release branch PR satisfies the criteria |
 | get-commit-for-tag | Get the commit SHA for a given Git tag |
 | get-commit-from-acs-version | Get the commit SHA for a given ACS version (from make tag) |
+| get-merge-window | Get the merge window status for a given product stream |
+| list-merge-windows | List merge window statuses for all supported product streams |
 | list-prs | List the pull requests for a given repository and base branch |
 | list-vulns-by-cve | List CVEs from image vulnerability scans for a given Git tag |
 | list-vulns-by-image | List image vulnerability scan results for a given Git tag |

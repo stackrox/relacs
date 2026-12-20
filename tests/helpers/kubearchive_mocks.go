@@ -180,3 +180,13 @@ func MockKubearchivePipelineRuns(labels string, response interface{}) {
 func MockK8sPipelineRuns(labels string, response interface{}) {
 	MockQueryResources(TestK8sAPIServerURL, "tekton.dev", "v1", "pipelineruns", config.KonfluxTenant, labels, response)
 }
+
+// MockKubearchiveApplications mocks an application list query against KubeArchive.
+func MockKubearchiveApplications(response interface{}) {
+	MockQueryResources(config.KubearchiveAPIURL, "appstudio.redhat.com", "v1alpha1", "applications", config.KonfluxTenant, "", response)
+}
+
+// MockK8sApplications mocks an application list query against the K8s API server.
+func MockK8sApplications(response interface{}) {
+	MockQueryResources(TestK8sAPIServerURL, "appstudio.redhat.com", "v1alpha1", "applications", config.KonfluxTenant, "", response)
+}

@@ -23,6 +23,8 @@ func init() {
 	GitHubCmd.AddCommand(checkReleasePRCmd)
 	GitHubCmd.AddCommand(getCommitForTagCmd)
 	GitHubCmd.AddCommand(getCommitFromACSTagCmd)
+	GitHubCmd.AddCommand(getMergeWindowCmd)
+	GitHubCmd.AddCommand(listMergeWindowsCmd)
 	GitHubCmd.AddCommand(listPRsCmd)
 	GitHubCmd.AddCommand(listVulnsByCVECmd)
 	GitHubCmd.AddCommand(listVulnsByImageCmd)

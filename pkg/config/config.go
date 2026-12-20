@@ -47,11 +47,18 @@ const (
 	RelacsBranch             = "main"
 	RelacsMinimumVersionFile = "MINIMUM_REQUIRED_VERSION"
 	RelacsRepository         = "relacs"
+	MergeWindowFilePath      = "scripts/release-tools/MERGE_WINDOW"
 
 	// Red Hat Customer Portal and documentation URLs
 	RedHatDownloadsBaseURL   = "https://access.redhat.com/downloads/content/"
 	RedHatDocsReleaseNotesURLTemplate = "https://docs.redhat.com/en/documentation/red_hat_advanced_cluster_security_for_kubernetes/%d.%d/html-single/release_notes/index"
 )
+
+var MergeWindowAllowedStatuses = []string{
+	"CLOSED",
+	"OPEN",
+	"UNKNOWN",
+}
 
 // CDNArchProductIDs maps each CDN architecture to its Red Hat Customer Portal product ID
 var CDNArchProductIDs = map[string]string{
