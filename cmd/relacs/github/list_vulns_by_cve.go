@@ -15,13 +15,21 @@ import (
 type ScanCVEsOutput struct {
 	Organization string   `json:"organization" yaml:"organization"`
 	Repository   string   `json:"repository" yaml:"repository"`
-	Tag          string   `json:"tag" yaml:"tag"`
+	Tag          string   `json:"tag,omitempty" yaml:"tag,omitempty"`
+	Commit       string   `json:"commit,omitempty" yaml:"commit,omitempty"`
 	CVEs         []cveRow `json:"cves" yaml:"cves"`
 	ScanErrors   []string `json:"scanErrors,omitempty" yaml:"scanErrors,omitempty"`
 }
 
+func (o ScanCVEsOutput) ref() string {
+	if o.Tag != "" {
+		return o.Tag
+	}
+	return o.Commit
+}
+
 func (o ScanCVEsOutput) String() string {
-	output := fmt.Sprintf("CVEs for %s/%s@%s\n", o.Organization, o.Repository, o.Tag)
+	output := fmt.Sprintf("CVEs for %s/%s@%s\n", o.Organization, o.Repository, o.ref())
 	if len(o.CVEs) == 0 {
 		output += "  No CVEs found.\n"
 	} else {
@@ -140,13 +148,14 @@ var listVulnsByCVECmd = &cobra.Command{
 func init() {
 	listVulnsByCVECmd.Flags().String("org", config.GitHubOrganization, "GitHub organization (optional)")
 	listVulnsByCVECmd.Flags().String("repo", config.MainGitHubRepository, "GitHub repository (optional)")
-	listVulnsByCVECmd.Flags().String("tag", "", "Git tag (required)")
+	listVulnsByCVECmd.Flags().String("tag", "", "Git tag")
+	listVulnsByCVECmd.Flags().String("commit", "", "Full-length commit SHA")
 	listVulnsByCVECmd.Flags().StringSlice("severity", []string{"CRITICAL", "IMPORTANT"}, "Severities to include")
 	listVulnsByCVECmd.Flags().Bool("fixable", false, "Show only fixable CVEs")
 	listVulnsByCVECmd.Flags().StringSlice("cve", nil, "Filter by specific CVE IDs")
 
-	//nolint:errcheck
-	listVulnsByCVECmd.MarkFlagRequired("tag")
+	listVulnsByCVECmd.MarkFlagsOneRequired("commit", "tag")
+	listVulnsByCVECmd.MarkFlagsMutuallyExclusive("commit", "tag")
 }
 
 func RunListScanCVEs(cmd *cobra.Command, args []string, c *client.Client) (any, error) {
@@ -154,11 +163,17 @@ func RunListScanCVEs(cmd *cobra.Command, args []string, c *client.Client) (any, 
 	org, _ := cmd.Flags().GetString("org")
 	repo, _ := cmd.Flags().GetString("repo")
 	tag, _ := cmd.Flags().GetString("tag")
+	commit, _ := cmd.Flags().GetString("commit")
 	severityList, _ := cmd.Flags().GetStringSlice("severity")
 	fixableOnly, _ := cmd.Flags().GetBool("fixable")
 	cveIDs, _ := cmd.Flags().GetStringSlice("cve")
 
-	entries, err := github.ListScanVulnerabilities(ctx, c, org, repo, tag)
+	entries, err := github.ListScanVulnerabilities(ctx, c, github.ListScanVulnerabilitiesOptions{
+		Org:    org,
+		Repo:   repo,
+		Tag:    tag,
+		Commit: commit,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to list scan vulnerabilities: %w", err)
 	}
@@ -186,6 +201,7 @@ func RunListScanCVEs(cmd *cobra.Command, args []string, c *client.Client) (any, 
 		Organization: org,
 		Repository:   repo,
 		Tag:          tag,
+		Commit:       commit,
 		CVEs:         rows,
 		ScanErrors:   scanErrors,
 	}, nil

@@ -14,13 +14,21 @@ type SnapshotOutput struct {
 	ApplicationPrefix string `json:"application-prefix" yaml:"application-prefix"`
 	Organization      string `json:"organization" yaml:"organization"`
 	Repository        string `json:"repository" yaml:"repository"`
-	Tag               string `json:"tag" yaml:"tag"`
+	Tag               string `json:"tag,omitempty" yaml:"tag,omitempty"`
+	Commit            string `json:"commit,omitempty" yaml:"commit,omitempty"`
 	Snapshot          string `json:"snapshot" yaml:"snapshot"`
 	URL               string `json:"url" yaml:"url"`
 }
 
+func (s SnapshotOutput) ref() string {
+	if s.Tag != "" {
+		return s.Tag
+	}
+	return s.Commit
+}
+
 func (s SnapshotOutput) String() string {
-	output := fmt.Sprintf("Input: %s/%s@%s\n", s.Organization, s.Repository, s.Tag)
+	output := fmt.Sprintf("Input: %s/%s@%s\n", s.Organization, s.Repository, s.ref())
 	output += fmt.Sprintf("Application Prefix: %s\n", s.ApplicationPrefix)
 	output += fmt.Sprintf("Snapshot: %s\n", s.Snapshot)
 	output += fmt.Sprintf("URL: %s\n", s.URL)
@@ -29,8 +37,8 @@ func (s SnapshotOutput) String() string {
 
 var getCustomSnapshotCmd = &cobra.Command{
 	Use:   "get-custom-snapshot",
-	Short: "Get the custom snapshot for a given Git tag",
-	Long:  `Retrieve the custom snapshot associated with a specific Git tag`,
+	Short: "Get the custom snapshot for a given Git tag or commit",
+	Long:  `Retrieve the custom snapshot associated with a specific Git tag or commit`,
 	RunE:  common.RunCommand(runGetCustomSnapshot),
 }
 
@@ -38,10 +46,11 @@ func init() {
 	getCustomSnapshotCmd.Flags().String("application-prefix", config.KonfluxApplicationPrefix, "Application prefix (optional)")
 	getCustomSnapshotCmd.Flags().String("org", config.GitHubOrganization, "GitHub organization (optional)")
 	getCustomSnapshotCmd.Flags().String("repo", config.MainGitHubRepository, "GitHub repository (optional)")
-	getCustomSnapshotCmd.Flags().String("tag", "", "Git tag (required)")
+	getCustomSnapshotCmd.Flags().String("tag", "", "Git tag")
+	getCustomSnapshotCmd.Flags().String("commit", "", "Full-length commit SHA")
 
-	//nolint:errcheck
-	getCustomSnapshotCmd.MarkFlagRequired("tag")
+	getCustomSnapshotCmd.MarkFlagsOneRequired("commit", "tag")
+	getCustomSnapshotCmd.MarkFlagsMutuallyExclusive("commit", "tag")
 }
 
 func runGetCustomSnapshot(cmd *cobra.Command, args []string, c *client.Client) (any, error) {
@@ -50,9 +59,16 @@ func runGetCustomSnapshot(cmd *cobra.Command, args []string, c *client.Client) (
 	org, _ := cmd.Flags().GetString("org")
 	repo, _ := cmd.Flags().GetString("repo")
 	tag, _ := cmd.Flags().GetString("tag")
+	commit, _ := cmd.Flags().GetString("commit")
 	applicationPrefix, _ := cmd.Flags().GetString("application-prefix")
 
-	snapshot, err := konflux.GetCustomSnapshot(ctx, c, applicationPrefix, org, repo, tag)
+	snapshot, err := konflux.GetCustomSnapshot(ctx, c, konflux.GetCustomSnapshotOptions{
+		ApplicationPrefix: applicationPrefix,
+		Org:               org,
+		Repo:              repo,
+		Tag:               tag,
+		Commit:            commit,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to get custom snapshot: %w", err)
 	}
@@ -66,6 +82,7 @@ func runGetCustomSnapshot(cmd *cobra.Command, args []string, c *client.Client) (
 		Organization:      org,
 		Repository:        repo,
 		Tag:               tag,
+		Commit:            commit,
 		Snapshot:          snapshot.Metadata.Name,
 		URL:               url,
 	}, nil

@@ -14,8 +14,9 @@ import (
 )
 
 const (
-	conformaTestTag = "4.10.0"
-	conformaTestSHA = "abc123def456"
+	conformaTestTag     = "4.10.0"
+	conformaTestSHA     = "abc123def456"
+	conformaTestFullSHA = "0123456789abcdef0123456789abcdef01234567"
 )
 
 func TestConformaViolationsTestSuite(t *testing.T) {
@@ -105,7 +106,12 @@ func (s *ConformaViolationsTestSuite) mockConformaReportUnavailable(runName stri
 func (s *ConformaViolationsTestSuite) listConformaViolations() (relacskonflux.ConformaViolations, error) {
 	testClient, err := helpers.SetupTestClient()
 	s.Require().NoError(err)
-	return relacskonflux.ListConformaViolations(s.ctx, testClient, config.GitHubOrganization, config.MainGitHubRepository, conformaTestTag, relacskonflux.ConformaScenarioDev)
+	return relacskonflux.ListConformaViolations(s.ctx, testClient, relacskonflux.ConformaViolationsOptions{
+		Org:      config.GitHubOrganization,
+		Repo:     config.MainGitHubRepository,
+		Tag:      conformaTestTag,
+		Scenario: relacskonflux.ConformaScenarioDev,
+	})
 }
 
 // mockProdLikeCustomSnapshot mocks the custom snapshot for the test tag and
@@ -175,7 +181,12 @@ func (s *ConformaViolationsTestSuite) prodLikeConformaPipelineRun(name, uid, com
 func (s *ConformaViolationsTestSuite) listConformaViolationsForScenario(repo, scenario string) (relacskonflux.ConformaViolations, error) {
 	testClient, err := helpers.SetupTestClient()
 	s.Require().NoError(err)
-	return relacskonflux.ListConformaViolations(s.ctx, testClient, config.GitHubOrganization, repo, conformaTestTag, scenario)
+	return relacskonflux.ListConformaViolations(s.ctx, testClient, relacskonflux.ConformaViolationsOptions{
+		Org:      config.GitHubOrganization,
+		Repo:     repo,
+		Tag:      conformaTestTag,
+		Scenario: scenario,
+	})
 }
 
 func (s *ConformaViolationsTestSuite) TestListConformaViolations_ProdLike() {
@@ -217,7 +228,12 @@ func (s *ConformaViolationsTestSuite) TestListConformaRuns_ProdLike() {
 
 	testClient, err := helpers.SetupTestClient()
 	s.Require().NoError(err)
-	entries, err := relacskonflux.ListConformaRuns(s.ctx, testClient, config.GitHubOrganization, config.MainGitHubRepository, conformaTestTag, relacskonflux.ConformaScenarioProdLike)
+	entries, err := relacskonflux.ListConformaRuns(s.ctx, testClient, relacskonflux.ConformaRunsOptions{
+		Org:      config.GitHubOrganization,
+		Repo:     config.MainGitHubRepository,
+		Tag:      conformaTestTag,
+		Scenario: relacskonflux.ConformaScenarioProdLike,
+	})
 
 	s.Require().NoError(err)
 	s.Require().Len(entries, 1)
@@ -334,5 +350,90 @@ func (s *ConformaViolationsTestSuite) TestListConformaViolations_AllSucceeded() 
 	s.Len(result.Violations.Violations, 1)
 	s.Empty(result.SkippedRuns)
 	s.Empty(result.InProgressRuns)
+	s.True(gock.IsDone())
+}
+
+func (s *ConformaViolationsTestSuite) conformaPipelineRunWithBranch(name, uid, component string, conditions []map[string]interface{}, branch string) map[string]interface{} {
+	run := s.conformaPipelineRun(name, uid, component, conditions)
+	run["metadata"].(map[string]interface{})["annotations"].(map[string]interface{})["pac.test.appstudio.openshift.io/branch"] = branch
+	return run
+}
+
+func (s *ConformaViolationsTestSuite) mockConformaPipelineRunsForCommit(runs ...map[string]interface{}) {
+	helpers.MockGitCommitBySHA(config.GitHubOrganization, config.MainGitHubRepository, conformaTestFullSHA, conformaTestFullSHA)
+
+	labels := strings.Join([]string{
+		"pac.test.appstudio.openshift.io/sha=" + conformaTestFullSHA,
+		"pac.test.appstudio.openshift.io/url-org=" + config.GitHubOrganization,
+		"pac.test.appstudio.openshift.io/url-repository=" + config.MainGitHubRepository,
+		"pipelines.appstudio.openshift.io/type=test",
+		"build.appstudio.redhat.com/pipeline=enterprise-contract",
+	}, ",")
+
+	helpers.MockK8sPipelineRuns(labels, map[string]interface{}{
+		"items": runs,
+	})
+	helpers.MockQueryResourcesEmpty(config.KubearchiveAPIURL, "tekton.dev", "v1", "pipelineruns", config.KonfluxTenant)
+}
+
+func (s *ConformaViolationsTestSuite) listConformaRunsForCommit(opts relacskonflux.ConformaRunsOptions) ([]relacskonflux.ConformaRunEntry, error) {
+	testClient, err := helpers.SetupTestClient()
+	s.Require().NoError(err)
+	return relacskonflux.ListConformaRuns(s.ctx, testClient, opts)
+}
+
+func (s *ConformaViolationsTestSuite) TestListConformaRuns_CommitExcludesTaggedRuns() {
+	tagged := s.conformaPipelineRun("conforma-tagged", "uid-1", "main-4-10", s.succeededConditions())
+	untagged := s.conformaPipelineRunWithBranch("conforma-untagged", "uid-2", "main-4-10", s.succeededConditions(), "master")
+	s.mockConformaPipelineRunsForCommit(tagged, untagged)
+
+	entries, err := s.listConformaRunsForCommit(relacskonflux.ConformaRunsOptions{
+		Org:      config.GitHubOrganization,
+		Repo:     config.MainGitHubRepository,
+		Commit:   conformaTestFullSHA,
+		Scenario: relacskonflux.ConformaScenarioDev,
+	})
+
+	s.NoError(err)
+	s.Require().Len(entries, 1)
+	s.Equal("conforma-untagged", entries[0].Name)
+	s.True(gock.IsDone())
+}
+
+func (s *ConformaViolationsTestSuite) TestListConformaRuns_CommitIncludesTaggedRuns() {
+	tagged := s.conformaPipelineRun("conforma-tagged", "uid-1", "main-4-10", s.succeededConditions())
+	untagged := s.conformaPipelineRunWithBranch("conforma-untagged", "uid-2", "main-4-10", s.succeededConditions(), "master")
+	s.mockConformaPipelineRunsForCommit(tagged, untagged)
+
+	entries, err := s.listConformaRunsForCommit(relacskonflux.ConformaRunsOptions{
+		Org:               config.GitHubOrganization,
+		Repo:              config.MainGitHubRepository,
+		Commit:            conformaTestFullSHA,
+		Scenario:          relacskonflux.ConformaScenarioDev,
+		IncludeTaggedRuns: true,
+	})
+
+	s.NoError(err)
+	s.Require().Len(entries, 2)
+	s.True(gock.IsDone())
+}
+
+func (s *ConformaViolationsTestSuite) TestListConformaViolations_Commit() {
+	run := s.conformaPipelineRunWithBranch("conforma-untagged", "uid-1", "main-4-10", s.succeededConditions(), "master")
+	s.mockConformaPipelineRunsForCommit(run)
+	s.mockConformaReport("conforma-untagged")
+
+	testClient, err := helpers.SetupTestClient()
+	s.Require().NoError(err)
+
+	violations, err := relacskonflux.ListConformaViolations(s.ctx, testClient, relacskonflux.ConformaViolationsOptions{
+		Org:      config.GitHubOrganization,
+		Repo:     config.MainGitHubRepository,
+		Commit:   conformaTestFullSHA,
+		Scenario: relacskonflux.ConformaScenarioDev,
+	})
+
+	s.NoError(err)
+	s.Require().Len(violations.Violations.Violations, 1)
 	s.True(gock.IsDone())
 }

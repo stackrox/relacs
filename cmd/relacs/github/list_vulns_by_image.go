@@ -16,14 +16,22 @@ import (
 type ScanVulnerabilitiesOutput struct {
 	Organization string                  `json:"organization" yaml:"organization"`
 	Repository   string                  `json:"repository" yaml:"repository"`
-	Tag          string                  `json:"tag" yaml:"tag"`
+	Tag          string                  `json:"tag,omitempty" yaml:"tag,omitempty"`
+	Commit       string                  `json:"commit,omitempty" yaml:"commit,omitempty"`
 	ImageScans   []github.ImageScanEntry `json:"imageScans" yaml:"imageScans"`
 	FixableOnly  bool                    `json:"-" yaml:"-"`
 	Severities   map[string]bool         `json:"-" yaml:"-"`
 }
 
+func (o ScanVulnerabilitiesOutput) ref() string {
+	if o.Tag != "" {
+		return o.Tag
+	}
+	return o.Commit
+}
+
 func (o ScanVulnerabilitiesOutput) String() string {
-	output := fmt.Sprintf("Image vulnerability scans for %s/%s@%s\n", o.Organization, o.Repository, o.Tag)
+	output := fmt.Sprintf("Image vulnerability scans for %s/%s@%s\n", o.Organization, o.Repository, o.ref())
 	if len(o.ImageScans) == 0 {
 		output += "  No scan results found.\n"
 		return output
@@ -91,21 +99,22 @@ func countFilteredVulns(vulns []github.ScanVulnerability, severities map[string]
 
 var listVulnsByImageCmd = &cobra.Command{
 	Use:   "list-vulns-by-image",
-	Short: "List image vulnerability scan results for a given Git tag",
-	Long:  `Retrieve vulnerability scan results from the GitHub Actions scan workflow for a specific Git tag`,
+	Short: "List image vulnerability scan results for a given Git tag or commit",
+	Long:  `Retrieve vulnerability scan results from the GitHub Actions scan workflow for a specific Git tag or commit`,
 	RunE:  common.RunCommand(RunListScanVulnerabilities),
 }
 
 func init() {
 	listVulnsByImageCmd.Flags().String("org", config.GitHubOrganization, "GitHub organization (optional)")
 	listVulnsByImageCmd.Flags().String("repo", config.MainGitHubRepository, "GitHub repository (optional)")
-	listVulnsByImageCmd.Flags().String("tag", "", "Git tag (required)")
+	listVulnsByImageCmd.Flags().String("tag", "", "Git tag")
+	listVulnsByImageCmd.Flags().String("commit", "", "Full-length commit SHA")
 	listVulnsByImageCmd.Flags().Bool("failed", false, "Only show failed scans")
 	listVulnsByImageCmd.Flags().Bool("fixable", false, "Show only fixable vulnerability counts")
 	listVulnsByImageCmd.Flags().StringSlice("severity", nil, "Filter counts by severities (e.g. CRITICAL,IMPORTANT)")
 
-	//nolint:errcheck
-	listVulnsByImageCmd.MarkFlagRequired("tag")
+	listVulnsByImageCmd.MarkFlagsOneRequired("commit", "tag")
+	listVulnsByImageCmd.MarkFlagsMutuallyExclusive("commit", "tag")
 }
 
 func RunListScanVulnerabilities(cmd *cobra.Command, args []string, c *client.Client) (any, error) {
@@ -113,6 +122,7 @@ func RunListScanVulnerabilities(cmd *cobra.Command, args []string, c *client.Cli
 	org, _ := cmd.Flags().GetString("org")
 	repo, _ := cmd.Flags().GetString("repo")
 	tag, _ := cmd.Flags().GetString("tag")
+	commit, _ := cmd.Flags().GetString("commit")
 	failedOnly, _ := cmd.Flags().GetBool("failed")
 	fixableOnly, _ := cmd.Flags().GetBool("fixable")
 	severityList, _ := cmd.Flags().GetStringSlice("severity")
@@ -122,7 +132,12 @@ func RunListScanVulnerabilities(cmd *cobra.Command, args []string, c *client.Cli
 		severities[strings.ToUpper(s)] = true
 	}
 
-	entries, err := github.ListScanVulnerabilities(ctx, c, org, repo, tag)
+	entries, err := github.ListScanVulnerabilities(ctx, c, github.ListScanVulnerabilitiesOptions{
+		Org:    org,
+		Repo:   repo,
+		Tag:    tag,
+		Commit: commit,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to list scan vulnerabilities: %w", err)
 	}
@@ -141,6 +156,7 @@ func RunListScanVulnerabilities(cmd *cobra.Command, args []string, c *client.Cli
 		Organization: org,
 		Repository:   repo,
 		Tag:          tag,
+		Commit:       commit,
 		ImageScans:   entries,
 		FixableOnly:  fixableOnly,
 		Severities:   severities,

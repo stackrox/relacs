@@ -6,6 +6,7 @@ import (
 
 	"github.com/h2non/gock"
 	"github.com/stackrox/relacs/pkg/config"
+	relacskonflux "github.com/stackrox/relacs/pkg/konflux"
 	"github.com/stackrox/relacs/tests/helpers"
 	"github.com/stretchr/testify/suite"
 )
@@ -250,5 +251,48 @@ func (s *SnapshotsTestSuite) TestSnapshot_GetURL_MissingApplicationLabel() {
 	_, err = snapshots[0].GetURL()
 	s.Error(err)
 	s.Contains(err.Error(), "application not found")
+	s.True(gock.IsDone())
+}
+
+func (s *SnapshotsTestSuite) TestGetCustomSnapshot_Commit() {
+	customSnapshotTestSHA := "0123456789abcdef0123456789abcdef01234567"
+	helpers.MockGitCommitBySHA(config.GitHubOrganization, config.MainGitHubRepository, customSnapshotTestSHA, customSnapshotTestSHA)
+
+	// With a commit, the query omits the tag-derived application and product
+	// version labels.
+	labels := "pac.test.appstudio.openshift.io/url-org=" + config.GitHubOrganization +
+		",pac.test.appstudio.openshift.io/url-repository=" + config.MainGitHubRepository +
+		",pac.test.appstudio.openshift.io/sha=" + customSnapshotTestSHA +
+		",acs-style-snapshot=true"
+	helpers.MockK8sSnapshots(labels, map[string]interface{}{
+		"items": []map[string]interface{}{
+			{
+				"metadata": map[string]interface{}{
+					"name": "acs-4-10--4-10-0--20241101t101112z",
+					"uid":  "uid-custom",
+					"labels": map[string]interface{}{
+						"appstudio.openshift.io/application": "acs-4-10",
+					},
+				},
+				"spec": map[string]interface{}{
+					"components": []map[string]interface{}{},
+				},
+			},
+		},
+	})
+	helpers.MockQueryResourcesEmpty(config.KubearchiveAPIURL, "appstudio.redhat.com", "v1alpha1", "snapshots", config.KonfluxTenant)
+
+	testClient, err := helpers.SetupTestClient()
+	s.Require().NoError(err)
+
+	snapshot, err := relacskonflux.GetCustomSnapshot(s.ctx, testClient, relacskonflux.GetCustomSnapshotOptions{
+		ApplicationPrefix: config.KonfluxApplicationPrefix,
+		Org:               config.GitHubOrganization,
+		Repo:              config.MainGitHubRepository,
+		Commit:            customSnapshotTestSHA,
+	})
+
+	s.NoError(err)
+	s.Equal("acs-4-10--4-10-0--20241101t101112z", snapshot.Metadata.Name)
 	s.True(gock.IsDone())
 }
