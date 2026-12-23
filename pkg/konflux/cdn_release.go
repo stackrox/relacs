@@ -36,9 +36,11 @@ func RenderCdnRelease(snapshot kflx.Snapshot, arch, env string, attempt int, aut
 			Name:      name,
 			Namespace: config.KonfluxTenant,
 			Labels: map[string]string{
-				ACSReleaseVersionLabel: version.String(),
-				ACSCdnArchLabel:        arch,
-				KonfluxAuthorLabel:     author,
+				ACSReleaseVersionLabel:     version.String(),
+				ACSReleaseTypeLabel:        "cdn",
+				ACSReleaseEnvironmentLabel: env,
+				ACSCdnArchLabel:            arch,
+				KonfluxAuthorLabel:         author,
 			},
 			Annotations: map[string]string{
 				AuthorAnnotation:             author,

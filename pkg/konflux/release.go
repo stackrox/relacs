@@ -26,6 +26,8 @@ const (
 	VersionAnnotation            = BaseAnnotation + "/" + "version"
 	ACSReleaseVersionLabel       = "acs-release-version"
 	ACSReleaseCommitLabel        = "acs-release-commit"
+	ACSReleaseTypeLabel          = "acs-release-type"
+	ACSReleaseEnvironmentLabel   = "acs-release-environment"
 	ACSStageReleaseLabel         = "acs-stage-release"
 	KonfluxAuthorLabel           = "release.appstudio.openshift.io/author"
 )
@@ -175,8 +177,10 @@ func RenderStageRelease(snapshot kflx.Snapshot, issues []string, cves []jira.CVE
 			Name:      renderReleaseName(application, version, "stage", attempt),
 			Namespace: config.KonfluxTenant,
 			Labels: map[string]string{
-				ACSReleaseVersionLabel: version.String(),
-				KonfluxAuthorLabel:     author,
+				ACSReleaseVersionLabel:     version.String(),
+				ACSReleaseTypeLabel:        "advisory",
+				ACSReleaseEnvironmentLabel: "stage",
+				KonfluxAuthorLabel:         author,
 			},
 			Annotations: map[string]string{
 				AuthorAnnotation:             author,
@@ -411,9 +415,11 @@ func renderProdRelease(release kflx.Release, application utils.Application, vers
 		Name:      renderReleaseName(application, version, "prod", attempt),
 		Namespace: config.KonfluxTenant,
 		Labels: map[string]string{
-			ACSReleaseVersionLabel: version.String(),
-			ACSStageReleaseLabel:   release.Metadata.Name,
-			KonfluxAuthorLabel:     author,
+			ACSReleaseVersionLabel:     version.String(),
+			ACSReleaseTypeLabel:        "advisory",
+			ACSReleaseEnvironmentLabel: "prod",
+			ACSStageReleaseLabel:       release.Metadata.Name,
+			KonfluxAuthorLabel:         author,
 		},
 		Annotations: map[string]string{
 			AuthorAnnotation:             author,

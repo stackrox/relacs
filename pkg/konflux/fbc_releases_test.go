@@ -75,6 +75,12 @@ func TestRenderFbcRelease(t *testing.T) {
 	if got := release.Metadata.Labels[ACSReleaseCommitLabel]; got != fbcTestCommit {
 		t.Errorf("expected commit label %q, got %q", fbcTestCommit, got)
 	}
+	if got := release.Metadata.Labels[ACSReleaseTypeLabel]; got != "fbc" {
+		t.Errorf("expected release type label %q, got %q", "fbc", got)
+	}
+	if got := release.Metadata.Labels[ACSReleaseEnvironmentLabel]; got != "stage" {
+		t.Errorf("expected environment label %q, got %q", "stage", got)
+	}
 	if release.Metadata.Annotations[AuthorAnnotation] != "tmartens" {
 		t.Errorf("expected author annotation %q, got %q", "tmartens", release.Metadata.Annotations[AuthorAnnotation])
 	}
@@ -101,6 +107,9 @@ func TestRenderFbcReleaseProd(t *testing.T) {
 	}
 	if expected := "acs-operator-index-prod-ocp-v4-16"; release.Spec.ReleasePlan != expected {
 		t.Errorf("expected release plan %q, got %q", expected, release.Spec.ReleasePlan)
+	}
+	if got := release.Metadata.Labels[ACSReleaseEnvironmentLabel]; got != "prod" {
+		t.Errorf("expected environment label %q, got %q", "prod", got)
 	}
 }
 
