@@ -247,8 +247,10 @@ func RenderFbcRelease(snapshot kflx.Snapshot, component, environment, commit, au
 			Name:      fmt.Sprintf("acs-fbc-%s-%s-%s", environment, ocpVersion, shortSHA(commit)),
 			Namespace: config.KonfluxTenant,
 			Labels: map[string]string{
-				KonfluxAuthorLabel:    author,
-				ACSReleaseCommitLabel: commit,
+				KonfluxAuthorLabel:         author,
+				ACSReleaseCommitLabel:      commit,
+				ACSReleaseTypeLabel:        "fbc",
+				ACSReleaseEnvironmentLabel: environment,
 			},
 			Annotations: map[string]string{
 				AuthorAnnotation:             author,

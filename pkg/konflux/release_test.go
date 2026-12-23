@@ -399,3 +399,41 @@ func TestValidateTagFormat(t *testing.T) {
 		})
 	}
 }
+
+func TestRenderAdvisoryReleaseLabels(t *testing.T) {
+	snapshot := kflx.Snapshot{
+		Metadata: kflx.Metadata{
+			Name: "acs-4-10--4-10-12--20261204t155541z",
+			Labels: map[string]string{
+				"appstudio.openshift.io/application": "acs-4-10",
+				"acs-product-version":                "4.10.12",
+			},
+		},
+	}
+
+	stageRelease, err := RenderStageRelease(snapshot, nil, nil, 1, "rhacs-bot")
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if got := stageRelease.Metadata.Labels[ACSReleaseTypeLabel]; got != "advisory" {
+		t.Errorf("expected stage release type label %q, got %q", "advisory", got)
+	}
+	if got := stageRelease.Metadata.Labels[ACSReleaseEnvironmentLabel]; got != "stage" {
+		t.Errorf("expected stage environment label %q, got %q", "stage", got)
+	}
+
+	version, err := utils.NewVersion("4.10.12")
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	prodRelease, err := renderProdRelease(stageRelease, utils.Application{Name: "acs-4-10"}, version, snapshot, "rhacs-bot")
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if got := prodRelease.Metadata.Labels[ACSReleaseTypeLabel]; got != "advisory" {
+		t.Errorf("expected prod release type label %q, got %q", "advisory", got)
+	}
+	if got := prodRelease.Metadata.Labels[ACSReleaseEnvironmentLabel]; got != "prod" {
+		t.Errorf("expected prod environment label %q, got %q", "prod", got)
+	}
+}

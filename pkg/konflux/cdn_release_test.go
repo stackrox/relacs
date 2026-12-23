@@ -69,6 +69,13 @@ func TestRenderCdnReleaseAarch64(t *testing.T) {
 		t.Errorf("expected CDN arch label %q, got %q", "aarch64", release.Metadata.Labels[ACSCdnArchLabel])
 	}
 
+	if got := release.Metadata.Labels[ACSReleaseTypeLabel]; got != "cdn" {
+		t.Errorf("expected release type label %q, got %q", "cdn", got)
+	}
+	if got := release.Metadata.Labels[ACSReleaseEnvironmentLabel]; got != "stage" {
+		t.Errorf("expected environment label %q, got %q", "stage", got)
+	}
+
 	// 4.11.8 is a patch release, so the errata type must be RHBA.
 	if release.Spec.Data.ReleaseNotes.Type != "RHBA" {
 		t.Errorf("expected release note type RHBA, got %q", release.Spec.Data.ReleaseNotes.Type)
