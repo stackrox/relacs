@@ -156,6 +156,7 @@ func RunListScanVulnerabilities(cmd *cobra.Command, args []string, c *client.Cli
 		Organization: org,
 		Repository:   repo,
 		Tag:          tag,
+		Commit:       commit,
 		ImageScans:   entries,
 		FixableOnly:  fixableOnly,
 		Severities:   severities,

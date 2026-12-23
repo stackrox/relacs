@@ -201,6 +201,7 @@ func RunListScanCVEs(cmd *cobra.Command, args []string, c *client.Client) (any, 
 		Organization: org,
 		Repository:   repo,
 		Tag:          tag,
+		Commit:       commit,
 		CVEs:         rows,
 		ScanErrors:   scanErrors,
 	}, nil
