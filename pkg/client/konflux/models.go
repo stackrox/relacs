@@ -30,6 +30,12 @@ type SnapshotSpec struct {
 	Components []SnapshotComponent `json:"components"`
 }
 
+type Component struct {
+	Metadata Metadata `json:"metadata"`
+}
+
+func (c Component) GetUID() string { return c.Metadata.UID }
+
 type SnapshotComponent struct {
 	Name           string `json:"name"`
 	ContainerImage string `json:"containerImage"`

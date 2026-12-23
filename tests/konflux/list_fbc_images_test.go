@@ -1,6 +1,8 @@
 package konflux
 
 import (
+	"io"
+	"os"
 	"testing"
 
 	"github.com/h2non/gock"
@@ -145,4 +147,61 @@ func withResults(run map[string]interface{}, tag, digest string) map[string]inte
 		{"name": "IMAGE_DIGEST", "value": digest},
 	}
 	return run
+}
+
+func (s *ListFBCImagesTestSuite) TestListFBCImages_TiedNewestRuns() {
+	helpers.MockGitCommitBySHA(config.GitHubOrganization, config.OperatorIndexRepository, fbcTestSHA, fbcTestSHA)
+	labels := "pipelinesascode.tekton.dev/sha=" + fbcTestSHA +
+		",pipelinesascode.tekton.dev/url-org=" + config.GitHubOrganization +
+		",pipelinesascode.tekton.dev/url-repository=" + config.OperatorIndexRepository
+	helpers.MockK8sPipelineRuns(labels, map[string]interface{}{
+		"items": []map[string]interface{}{
+			// Two runs of the same component within the same second: the tie is
+			// broken by keeping the lexicographically greatest run name.
+			withResults(fbcPipelineRunFixture("operator-index-ocp-v4-16-on-push-aaa", "uid-1", "operator-index-ocp-v4-16", "2026-12-01T11:00:00Z", "True", "Completed"), "v4.16.3-fast", "sha256:aaa"),
+			withResults(fbcPipelineRunFixture("operator-index-ocp-v4-16-on-push-zzz", "uid-2", "operator-index-ocp-v4-16", "2026-12-01T11:00:00Z", "True", "Completed"), "v4.16.4-fast", "sha256:zzz"),
+		},
+	})
+	helpers.MockKubearchivePipelineRuns(labels, map[string]interface{}{"items": []map[string]interface{}{}})
+
+	testClient, err := helpers.SetupTestClient()
+	s.Require().NoError(err)
+
+	var images []relacskonflux.FBCImage
+	stderr := captureStderr(s.T(), func() {
+		images, err = relacskonflux.ListFBCImages(s.T().Context(), testClient, fbcTestSHA)
+	})
+
+	s.NoError(err)
+	s.Require().Len(images, 1)
+	s.Equal("operator-index-ocp-v4-16-on-push-zzz", images[0].PipelineRun)
+	s.Equal("sha256:zzz", images[0].Digest)
+	s.Contains(stderr, "WARNING")
+	s.Contains(stderr, "operator-index-ocp-v4-16")
+	s.Contains(stderr, "operator-index-ocp-v4-16-on-push-zzz")
+	s.True(gock.IsDone())
+}
+
+// captureStderr runs fn while capturing everything written to os.Stderr.
+func captureStderr(t *testing.T, fn func()) string {
+	t.Helper()
+	orig := os.Stderr
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("failed to create pipe: %v", err)
+	}
+	os.Stderr = w
+
+	done := make(chan string)
+	go func() {
+		out, _ := io.ReadAll(r)
+		done <- string(out)
+	}()
+
+	fn()
+
+	//nolint:errcheck
+	w.Close()
+	os.Stderr = orig
+	return <-done
 }

@@ -3,6 +3,7 @@ package konflux
 import (
 	"context"
 	"fmt"
+	"os"
 	"sort"
 	"strings"
 
@@ -21,6 +22,30 @@ type FBCImage struct {
 	Digest      string `json:"digest,omitempty" yaml:"digest,omitempty"`
 }
 
+// operatorIndexPipelineRuns filters the pipeline runs to the operator-index
+// OCP-version components.
+func operatorIndexPipelineRuns(pipelineRuns []kflx.PipelineRun) []kflx.PipelineRun {
+	filtered := make([]kflx.PipelineRun, 0, len(pipelineRuns))
+	for _, plr := range pipelineRuns {
+		if strings.HasPrefix(plr.Metadata.Name, FbcComponentPrefix) {
+			filtered = append(filtered, plr)
+		}
+	}
+	return filtered
+}
+
+// newestPipelineRun returns the single newest run of a component, breaking
+// timestamp ties by keeping the lexicographically greatest run name.
+func newestPipelineRun(runs []kflx.PipelineRun) kflx.PipelineRun {
+	newest := runs[0]
+	for _, plr := range runs[1:] {
+		if plr.Metadata.Name > newest.Metadata.Name {
+			newest = plr
+		}
+	}
+	return newest
+}
+
 func ListFBCImages(ctx context.Context, c *client.Client, commit string) ([]FBCImage, error) {
 	pipelineRuns, err := ListPipelineRuns(ctx, c, ListPipelineRunsOptions{
 		Commit: commit,
@@ -31,25 +56,13 @@ func ListFBCImages(ctx context.Context, c *client.Client, commit string) ([]FBCI
 		return nil, fmt.Errorf("failed to list pipeline runs: %w", err)
 	}
 
-	filteredPLRs := []kflx.PipelineRun{}
-	for _, plr := range pipelineRuns {
-		if strings.HasPrefix(plr.Metadata.Name, "operator-index-ocp-") {
-			filteredPLRs = append(filteredPLRs, plr)
-		}
-	}
+	filteredPLRs := operatorIndexPipelineRuns(pipelineRuns)
 	if len(filteredPLRs) == 0 {
-		return nil, fmt.Errorf("no operator-index-ocp-* pipeline runs found for commit %s", commit)
+		return nil, fmt.Errorf("no %s* pipeline runs found for commit %s", FbcComponentPrefix, commit)
 	}
 
 	// Keep the newest pipeline run per component.
-	latestPerComponent := map[string]kflx.PipelineRun{}
-	for _, plr := range filteredPLRs {
-		component := plr.Metadata.Labels["appstudio.openshift.io/component"]
-		latest, ok := latestPerComponent[component]
-		if !ok || plr.Metadata.CreationTimestamp.After(*latest.Metadata.CreationTimestamp) {
-			latestPerComponent[component] = plr
-		}
-	}
+	latestPerComponent := LatestPipelineRunsPerComponent(filteredPLRs)
 
 	components := make([]string, 0, len(latestPerComponent))
 	for component := range latestPerComponent {
@@ -59,7 +72,11 @@ func ListFBCImages(ctx context.Context, c *client.Client, commit string) ([]FBCI
 
 	images := make([]FBCImage, 0, len(components))
 	for _, component := range components {
-		plr := latestPerComponent[component]
+		runs := latestPerComponent[component]
+		plr := newestPipelineRun(runs)
+		if len(runs) > 1 {
+			fmt.Fprintf(os.Stderr, "WARNING: %d pipeline runs of component %s are tied for the newest timestamp, using %s\n", len(runs), component, plr.Metadata.Name)
+		}
 		image := FBCImage{
 			Component:   component,
 			PipelineRun: plr.Metadata.Name,

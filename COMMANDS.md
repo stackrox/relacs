@@ -22,6 +22,7 @@ Commands for interacting with Konflux build system
 
 | Command | Description |
 |---------|-------------|
+| generate-fbc-releases | Generate Release CRs for publishing the FBC images of an operator-index commit |
 | get-custom-snapshot | Get the custom snapshot for a given Git tag |
 | get-operator-bundle-image | Get the operator bundle image for a given Git tag |
 | get-operator-index-image | Get the operator index image for a given Git tag |

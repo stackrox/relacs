@@ -105,6 +105,21 @@ func MockTagNotFound(org, repo, tag string) {
 		})
 }
 
+// MockCompareCommits mocks the compare API for a base...head comparison with
+// the given status (identical|behind|ahead|diverged).
+func MockCompareCommits(org, repo, base, head, status string) {
+	gock.New("https://api.github.com").
+		Get("/repos/" + org + "/" + repo + "/compare/" + base + "..." + head).
+		Reply(200).
+		JSON(map[string]interface{}{
+			"status":    status,
+			"ahead_by":  0,
+			"behind_by": 0,
+			"commits":   []interface{}{},
+			"files":     []interface{}{},
+		})
+}
+
 // PRData represents a pull request for mocking
 type PRData struct {
 	Number     int

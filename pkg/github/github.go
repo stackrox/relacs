@@ -114,6 +114,25 @@ func GetCommitForTagOrCommit(ctx context.Context, c *client.Client, org, repo, t
 	return CommitInfo{}, fmt.Errorf("either a tag or a commit must be provided")
 }
 
+// IsCommitOnBranch reports whether the commit is on the given branch, i.e.
+// whether it is the branch head or an ancestor of it.
+func IsCommitOnBranch(ctx context.Context, c *client.Client, org, repo, branch, sha string) (bool, error) {
+	ghClient, err := c.GetGitHub()
+	if err != nil {
+		return false, err
+	}
+	compare, _, err := ghClient.Repositories.CompareCommits(ctx, org, repo, branch, sha, nil)
+	if err != nil {
+		return false, fmt.Errorf("failed to compare %s with branch %s in %s/%s: %w", sha, branch, org, repo, err)
+	}
+	switch compare.GetStatus() {
+	case "identical", "behind":
+		return true, nil
+	default:
+		return false, nil
+	}
+}
+
 // GetCommitFromACSVersion retrieves the commit SHA for a given ACS version
 func GetCommitFromACSVersion(ctx context.Context, c *client.Client, org, repo, acsVersion string) (CommitInfo, error) {
 	// Check if this is tagged (semVer) or a git describe tag
